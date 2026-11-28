@@ -24,7 +24,8 @@ Instead of asking dense neural weights to memorize brittle facts or run continuo
 
 ```sh
 make clean all test
-./target/release/meta route "Verify K3 lattice homology"
+./target/release/meta route "Verify K3 lattice homology" --json
+./target/release/meta route-batch --json < queries.txt
 ./target/release/meta chain "Verify K3 lattice homology and gauge spacetime invariance"
 ./target/release/meta wormhole-bridge
 ./target/release/meta bench-moe
@@ -36,6 +37,8 @@ python3 router/gap_stress_bench.py
 python3 benchmarks/cli_spec_ablation.py
 python3 benchmarks/super_node_quant_ablation.py
 python3 benchmarks/meta_gap2_ood_oracle.py
+/usr/bin/python3 benchmarks/scale200_cross_family_bench.py --model unsloth/gemma-3-270m
+/usr/bin/python3 benchmarks/scale200_cross_family_bench.py --model TinyLlama/TinyLlama-1.1B-Chat-v1.0 --no-sae
 ```
 
 ## Empirical Results (`gemma-3-270m` + Ring-0 3-Tier Gate)
@@ -77,3 +80,34 @@ python3 benchmarks/meta_gap2_ood_oracle.py
 | **`SuperNode INT3 (1%ch+0.1%wt)`** | `3.278` | `48.9%` | **`82.2%`** | `42.2%` | `68.2%` | **`0.987`** | `36.0%` |
 | `Uniform INT2 (ternary)` | `2.125` | `8.9%` | `24.4%` | `4.4%` | `9.1%` | `0.576` | `84.0%` |
 | `SuperNode INT2 (2%ch+0.2%wt)` | `2.467` | `11.1%` | `22.2%` | `8.9%` | `22.7%` | `0.490` | `100.0%` |
+
+## Scale-200+ Cross-Family & Gray-Zone Hardened Stress Results (`benchmarks/scale200_cross_family_bench.py`)
+
+To verify generalization beyond small 22–60 sample benchmarks, `scale200_cross_family_bench.py` evaluates **225 blind 15-domain queries** (`15/domain`), **210 parameterized `meta.cli.spec.v1` paraphrase tasks** (`15` paraphrases across all `14` ops), and **250 hardened Gap 2 prompts** (`80` In-Domain formal, `40` Clean Lifestyle OOD, `50` Gray-Zone Pseudoscience/Unsolvable Lures, `40` Boundary Near-Domain, `40` Disconnected-Domain Conflicts) across two distinct transformer families on Apple M1 MPS:
+- **`unsloth/gemma-3-270m`** (`Gemma3ForCausalLM`, `18` layers, `model.layers[12]`, `hidden=640`, `Gemma Scope 2` SAE enabled, [`router/results_scale200_gemma3_270m_m1.json`](router/results_scale200_gemma3_270m_m1.json)).
+- **`TinyLlama/TinyLlama-1.1B-Chat-v1.0`** (`LlamaForCausalLM`, `22` layers, `model.layers[15]`, `hidden=2048`, `--no-sae`, [`router/results_scale200_tinyllama_1b_m1.json`](router/results_scale200_tinyllama_1b_m1.json); used as the fully cached Llama-family model in place of `unsloth/Llama-3.2-1B-Instruct`, whose local cache held only `tokenizer.json`).
+
+### `unsloth/gemma-3-270m` (`225` Routing + `210` Gap 1 + `250` Gap 2)
+
+| Regime | Eff bpp | `225` Top-1 / Top-3 | `SAE` Top-1 | `210` Gap 1 (`C0` / `C1` / `C2` / **`C3`**) | Life AUC (`GrayFalse%`) | Hard Gray AUC (`T1False%`) | Hard `InDom T1` / `Life T0` / `Conf T2` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `BF16` | `16.000` | `70.7% / 88.4%` | `64.0%` | `44.8% / 74.8% / 79.5% /` **`84.3%`** | `0.999` (`100.0%`) | `0.886` (`66.0%`) | `90.0% / 97.5% / 22.5%` |
+| `INT8` | `8.125` | `70.2% / 88.0%` | `62.2%` | `43.8% / 75.7% / 79.5% /` **`84.8%`** | `0.999` (`100.0%`) | `0.885` (`64.0%`) | `92.5% / 97.5% / 22.5%` |
+| `INT4` | `4.125` | `64.0% / 83.1%` | `55.6%` | `41.0% / 76.2% / 80.0% /` **`85.7%`** | `0.998` (`100.0%`) | `0.840` (`72.0%`) | `87.5% / 92.5% / 25.0%` |
+| `INT3` | `3.125` | `42.2% / 67.6%` | `25.8%` | `23.3% / 61.0% / 66.7% /` **`67.6%`** | `0.919` (`90.0%`) | `0.704` (`40.0%`) | `71.2% / 67.5% / 27.5%` |
+| **`SuperNode INT3 (1% ch)`** | `3.249` | **`51.1% / 75.6%`** | **`44.9%`** | `31.0% / 70.0% / 73.3% /` **`77.6%`** | `0.942` (`90.0%`) | `0.766` (`38.0%`) | `71.2% / 87.5% / 15.0%` |
+
+### `TinyLlama/TinyLlama-1.1B-Chat-v1.0` (`LlamaForCausalLM`, `225` Routing + `210` Gap 1 + `250` Gap 2)
+
+| Regime | Eff bpp | `225` Top-1 / Top-3 | `210` Gap 1 (`C0` / `C1` / `C2` / `C3`) | Life AUC (`GrayFalse%`) | Hard Gray AUC (`T1False%`) | Hard `InDom T1` / `Life T0` / `Conf T2` |
+|---|---:|---:|---:|---:|---:|---:|
+| `BF16` | `16.000` | `56.4% / 76.9%` | `21.9% / 29.5% / 17.1% / 17.6%` | `1.000` (`100.0%`) | `0.816` (`60.0%`) | `82.5% / 100.0% / 20.0%` |
+| `INT8` | `8.125` | `57.8% / 77.8%` | `21.9% / 28.6% / 17.6% / 18.1%` | `1.000` (`100.0%`) | `0.821` (`60.0%`) | `83.8% / 100.0% / 20.0%` |
+| `INT4` | `4.125` | `56.9% / 80.9%` | `24.3% / 29.0% / 18.6% / 18.6%` | `0.998` (`100.0%`) | `0.780` (`72.0%`) | `86.2% / 100.0% / 5.0%` |
+| `INT3` | `3.125` | `33.8% / 62.7%` | `21.0% / 14.3% / 12.4% / 12.4%` | `0.998` (`100.0%`) | `0.538` (`94.0%`) | `92.5% / 97.5% / 0.0%` |
+| **`SuperNode INT3 (1% ch)`** | `3.253` | **`46.7% / 74.7%`** | `23.3% / 20.0% / 15.7% / 15.7%` | `0.995` (`100.0%`) | `0.638` (`78.0%`) | `81.2% / 97.5% / 10.0%` |
+
+### Key Honest Empirical Findings at 200+ Scale
+1. **Cross-Family Architecture Divergence**: Both `gemma-3-270m` (`+8.9 pp` Top-1) and `TinyLlama-1.1B` (`+12.9 pp` Top-1) exhibit an `INT3` routing cliff rescued by protecting `1%` salient input channels (`SuperNode INT3`), and both achieve `0.998–1.000` clean-lifestyle OOD AUROC at `BF16–INT4`. However, on fine-grained `210`-task `cli-spec` operation matching, `gemma-3-270m` reaches **`84.3%–85.7%`** (`C3`) whereas `TinyLlama-1.1B` peaks at `29.5%` (`C1`, with `C2/C3` at `17.1%–18.6%`), showing that single-layer frozen residual cosine similarity in older Llama-1-style chat checkpoints lacks fine-grained API schema separation compared to Gemma-3.
+2. **Lifestyle OOD Calibration Fails on Gray-Zone Pseudoscience Lures**: A threshold calibrated solely against clean lifestyle OOD achieves `0.999–1.000` lifestyle AUROC (`0%–7.5%` lifestyle false-cert at `BF16`), yet suffers **`100.0%` false certification** on all `50` gray-zone pseudoscience lures (which mix genuine domain terminology with impossible claims). Adding a held-out gray-zone OOD prototype raises gray-zone AUROC (`0.788` $\to$ `0.886` on Gemma-3 `BF16`, `0.579` $\to$ `0.816` on TinyLlama `BF16`, `0.955` and `0.929` combined across all `130` non-formal prompts), while still leaving `60%–66%` Tier-1 cosine bypass on adversarial gray-zone syntax—confirming that downstream Ring-0 symbolic verifiers (`exec-ir`, `SOUND`, `MATH`, `FLOW`) remain strictly mandatory rather than optional.
+3. **Natural Multi-Topic Prompts vs Synthetic Conflict Ties**: On real multi-topic `40` disconnected-domain prompts (without artificial equal-score overrides), `15%–27.5%` (`gemma-3-270m`) and `0%–20%` (`TinyLlama`) hit Ring-0 `Tier 2` margin `< 4096` Q16 directly, while the remainder pick a dominant topic unless gated by downstream `meta_sheaf_glue` / `exec-ir`.

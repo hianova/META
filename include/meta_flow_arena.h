@@ -3,41 +3,11 @@
 #define META_FLOW_ARENA_H
 
 #include "flow.h"
+#include "flow_schema_rt.h"
 #include <limits.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
-#ifndef FLOW_SCHEMA_ALIGN64
-#if defined(_MSC_VER)
-#define FLOW_SCHEMA_ALIGN64 __declspec(align(64))
-#else
-#define FLOW_SCHEMA_ALIGN64 __attribute__((aligned(64)))
-#endif
-#if defined(__cplusplus)
-#define FLOW_SCHEMA_STATIC_ASSERT(cond, msg) static_assert((cond), msg)
-#define FLOW_SCHEMA_STATIC_ASSERT64(T) static_assert(sizeof(T) == 64U, #T " must be 64B"); static_assert(alignof(T) == 64U, #T " must be 64B aligned")
-#else
-#define FLOW_SCHEMA_STATIC_ASSERT(cond, msg) _Static_assert((cond), msg)
-#define FLOW_SCHEMA_STATIC_ASSERT64(T) _Static_assert(sizeof(T) == 64U, #T " must be 64B"); _Static_assert(_Alignof(T) == 64U, #T " must be 64B aligned")
-#endif
-static inline char flow_schema__u8_to_cchar(uint8_t u) {
-#if CHAR_MIN < 0
-  return (u <= (uint8_t)CHAR_MAX) ? (char)u : (char)(-(int32_t)((uint8_t)(~u)) - INT32_C(1));
-#else
-  return (char)u;
-#endif
-}
-static inline int16_t flow_schema__u16_to_i16(uint16_t u) {
-  return (u <= (uint16_t)INT16_MAX) ? (int16_t)u : (int16_t)(-(int32_t)((uint16_t)(~u)) - INT32_C(1));
-}
-static inline int32_t flow_schema__u32_to_i32(uint32_t u) {
-  return (u <= (uint32_t)INT32_MAX) ? (int32_t)u : -(int32_t)(~u) - INT32_C(1);
-}
-static inline int64_t flow_schema__u64_to_i64(uint64_t u) {
-  return (u <= (uint64_t)INT64_MAX) ? (int64_t)u : -(int64_t)(~u) - INT64_C(1);
-}
-#endif /* FLOW_SCHEMA_ALIGN64 */
 
 #ifdef __cplusplus
 extern "C" {
@@ -140,22 +110,10 @@ FLOW_SCHEMA_STATIC_ASSERT64(meta_expert_cell_t);
 static inline void meta_flow_arena_expert_pack(flow_cell out_cell, const meta_expert_cell_t *in) {
   for (size_t i = 0U; i < 8U; ++i) { out_cell[i] = UINT64_C(0); }
   if (!in) { return; }
-  out_cell[0] |= ((uint64_t)in->name_ch[0]);
-  out_cell[0] |= ((uint64_t)in->name_ch[1]) << 8U;
-  out_cell[0] |= ((uint64_t)in->name_ch[2]) << 16U;
-  out_cell[0] |= ((uint64_t)in->name_ch[3]) << 24U;
-  out_cell[0] |= ((uint64_t)in->name_ch[4]) << 32U;
-  out_cell[0] |= ((uint64_t)in->name_ch[5]) << 40U;
-  out_cell[0] |= ((uint64_t)in->name_ch[6]) << 48U;
-  out_cell[0] |= ((uint64_t)in->name_ch[7]) << 56U;
-  out_cell[1] |= ((uint64_t)in->name_ch[8]);
-  out_cell[1] |= ((uint64_t)in->name_ch[9]) << 8U;
-  out_cell[1] |= ((uint64_t)in->name_ch[10]) << 16U;
-  out_cell[1] |= ((uint64_t)in->name_ch[11]) << 24U;
-  out_cell[1] |= ((uint64_t)in->name_ch[12]) << 32U;
-  out_cell[1] |= ((uint64_t)in->name_ch[13]) << 40U;
-  out_cell[1] |= ((uint64_t)in->name_ch[14]) << 48U;
-  out_cell[1] |= ((uint64_t)in->name_ch[15]) << 56U;
+  for (size_t k = 0U; k < 16U; ++k) {
+    size_t bit = 0U + (k * 8U);
+    out_cell[bit >> 6U] |= ((uint64_t)in->name_ch[k]) << (bit & 63U);
+  }
   out_cell[2] |= ((uint64_t)in->domain_fiber);
   out_cell[3] |= ((uint64_t)in->morphism_mask);
   out_cell[3] |= ((uint64_t)in->dispatches) << 32U;
@@ -171,22 +129,10 @@ static inline void meta_flow_arena_expert_pack(flow_cell out_cell, const meta_ex
 
 static inline void meta_flow_arena_expert_unpack(const flow_cell cell, meta_expert_cell_t *out) {
   if (!out) { return; }
-  out->name_ch[0] = (uint8_t)((cell[0] >> 0U) & 255ULL);
-  out->name_ch[1] = (uint8_t)((cell[0] >> 8U) & 255ULL);
-  out->name_ch[2] = (uint8_t)((cell[0] >> 16U) & 255ULL);
-  out->name_ch[3] = (uint8_t)((cell[0] >> 24U) & 255ULL);
-  out->name_ch[4] = (uint8_t)((cell[0] >> 32U) & 255ULL);
-  out->name_ch[5] = (uint8_t)((cell[0] >> 40U) & 255ULL);
-  out->name_ch[6] = (uint8_t)((cell[0] >> 48U) & 255ULL);
-  out->name_ch[7] = (uint8_t)((cell[0] >> 56U) & 255ULL);
-  out->name_ch[8] = (uint8_t)((cell[1] >> 0U) & 255ULL);
-  out->name_ch[9] = (uint8_t)((cell[1] >> 8U) & 255ULL);
-  out->name_ch[10] = (uint8_t)((cell[1] >> 16U) & 255ULL);
-  out->name_ch[11] = (uint8_t)((cell[1] >> 24U) & 255ULL);
-  out->name_ch[12] = (uint8_t)((cell[1] >> 32U) & 255ULL);
-  out->name_ch[13] = (uint8_t)((cell[1] >> 40U) & 255ULL);
-  out->name_ch[14] = (uint8_t)((cell[1] >> 48U) & 255ULL);
-  out->name_ch[15] = (uint8_t)((cell[1] >> 56U) & 255ULL);
+  for (size_t k = 0U; k < 16U; ++k) {
+    size_t bit = 0U + (k * 8U);
+    out->name_ch[k] = (uint8_t)((cell[bit >> 6U] >> (bit & 63U)) & 255ULL);
+  }
   out->domain_fiber = (uint64_t)((cell[2] >> 0U));
   out->morphism_mask = (uint32_t)((cell[3] >> 0U) & 4294967295ULL);
   out->dispatches = (uint32_t)((cell[3] >> 32U) & 4294967295ULL);

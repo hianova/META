@@ -3,12 +3,13 @@ mod lex_chain;
 mod registry;
 mod router;
 
-use ffi::{B4State, MetaEngine, MetaHalfspaceRaw, MetaTier, META_MAX_EXPERTS};
+use ffi::{B4State, MetaEngine, MetaHalfspaceRaw, MetaRouteDecisionRaw, MetaTier, META_MAX_EXPERTS};
 use lex_chain::{run_verified_chain, run_verified_chain_tiered};
-use registry::{cli_spec_json, exec_typed_ir, probe_expert_live, EXPERTS};
+use registry::{cli_spec_json, exec_typed_ir, json_escape, probe_expert_live, ExecVerdict, EXPERTS};
 use router::{parse_scores_json, score_query_q16};
 use std::env;
 use std::fs;
+use std::io::{self, BufRead};
 use std::process;
 use std::time::Instant;
 
@@ -18,7 +19,8 @@ fn print_usage() {
         USAGE:\n\
           meta selftest                               Run FLOW ABI + Pure-GPR Ring-0 + B4/Sheaf self-test\n\
           meta list                                   List all 15 expert domains and binary discovery status\n\
-          meta route <query...> [--exec]              Score & route query through Ring-0 gate (optional live exec)\n\
+          meta route <query...> [--exec] [--json]     Score & route query through Ring-0 gate (optional live exec/JSON)\n\
+          meta route-batch [--exec] --json            Read newline-delimited queries from stdin and emit JSON array\n\
           meta chain <query...>                       Run full Router -> Live Expert -> Sheaf H^1 -> LEX Firewall chain\n\
           meta cli-spec [--json]                      Emit machine-readable Standard Typed CLI Spec (meta.cli.spec.v1)\n\
           meta exec-ir <EXPERT> <OP> [ARG1] [ARG2]    Execute parameterized Typed IR command on sibling expert\n\
@@ -28,6 +30,62 @@ fn print_usage() {
           meta bench-moe [--scores-json <path>]       Benchmark 15-domain routing + live certified dispatch + firewall\n\
           meta bench-gaps                             Benchmark 3-tier OOD separation, disconnected conflicts & Typed IR\n"
     );
+}
+
+fn route_single_query(
+    eng: &mut MetaEngine,
+    query: &str,
+    do_exec: bool,
+) -> (MetaRouteDecisionRaw, Option<ExecVerdict>) {
+    let scores = score_query_q16(query);
+    let dec = eng.route_decide(&scores, 4096, 49152);
+    let gate = B4State::from_u32(dec.b4_gate);
+    let exec = if do_exec && gate != B4State::Bot {
+        Some(probe_expert_live(dec.top1_id as usize, query))
+    } else {
+        None
+    };
+    (dec, exec)
+}
+
+fn format_route_json(
+    query: &str,
+    dec: &MetaRouteDecisionRaw,
+    exec: Option<&ExecVerdict>,
+) -> String {
+    let top1 = EXPERTS[dec.top1_id as usize].name;
+    let top2 = EXPERTS[dec.top2_id as usize].name;
+    let tier = MetaTier::from_u32(dec.tier).label();
+    let gate = B4State::from_u32(dec.b4_gate).label();
+    let dual = dec.dual_expert != 0;
+    let exec_part = if let Some(ev) = exec {
+        format!(
+            ",\"exec\":{{\"expert\":{},\"expert_id\":{},\"binary_found\":{},\"b4\":{},\"elapsed_ms\":{:.3},\"numeric_tag\":{},\"summary\":{}}}",
+            json_escape(ev.name),
+            ev.expert_id,
+            ev.binary_found,
+            json_escape(ev.b4.label()),
+            ev.elapsed_ms,
+            ev.numeric_tag,
+            json_escape(&ev.summary_line),
+        )
+    } else {
+        String::new()
+    };
+    format!(
+        "{{\"query\":{},\"top1\":{},\"top1_id\":{},\"top1_q16\":{},\"top2\":{},\"top2_id\":{},\"top2_q16\":{},\"margin_q16\":{},\"tier\":{},\"b4_gate\":{},\"dual_expert\":{}{exec_part}}}",
+        json_escape(query),
+        json_escape(top1),
+        dec.top1_id,
+        dec.top1_q16,
+        json_escape(top2),
+        dec.top2_id,
+        dec.top2_q16,
+        dec.margin_q16,
+        json_escape(tier),
+        json_escape(gate),
+        dual,
+    )
 }
 
 fn held_out_queries() -> Vec<(usize, &'static str)> {
@@ -127,38 +185,84 @@ fn main() {
         }
         "route" => {
             let do_exec = args.iter().any(|a| a == "--exec");
+            let do_json = args.iter().any(|a| a == "--json");
             let q_parts: Vec<&str> = args[1..]
                 .iter()
-                .filter(|a| a.as_str() != "--exec")
+                .filter(|a| a.as_str() != "--exec" && a.as_str() != "--json")
                 .map(String::as_str)
                 .collect();
             if q_parts.is_empty() {
-                eprintln!("usage: meta route <query...> [--exec]");
+                eprintln!("usage: meta route <query...> [--exec] [--json]");
                 process::exit(2);
             }
             let query = q_parts.join(" ");
             let mut eng = MetaEngine::new();
-            let scores = score_query_q16(&query);
-            let dec = eng.route_decide(&scores, 4096, 49152);
+            let (dec, exec) = route_single_query(&mut eng, &query, do_exec);
             let gate = B4State::from_u32(dec.b4_gate);
-            println!("Query:   {query}");
-            println!(
-                "Route:   top1={} ({}) top2={} ({}) margin={} Q16 tier={} gate={} dual={}",
-                EXPERTS[dec.top1_id as usize].name,
-                dec.top1_q16,
-                EXPERTS[dec.top2_id as usize].name,
-                dec.top2_q16,
-                dec.margin_q16,
-                MetaTier::from_u32(dec.tier).label(),
-                gate.label(),
-                dec.dual_expert != 0
-            );
-            if do_exec && gate != B4State::Bot {
-                let ev = probe_expert_live(dec.top1_id as usize, &query);
+            if do_json {
+                println!("{}", format_route_json(&query, &dec, exec.as_ref()));
+            } else {
+                println!("Query:   {query}");
                 println!(
-                    "Exec:    {} B4={} ({:.2} ms) tag=0x{:08X} | {}",
-                    ev.name, ev.b4.label(), ev.elapsed_ms, ev.numeric_tag, ev.summary_line
+                    "Route:   top1={} ({}) top2={} ({}) margin={} Q16 tier={} gate={} dual={}",
+                    EXPERTS[dec.top1_id as usize].name,
+                    dec.top1_q16,
+                    EXPERTS[dec.top2_id as usize].name,
+                    dec.top2_q16,
+                    dec.margin_q16,
+                    MetaTier::from_u32(dec.tier).label(),
+                    gate.label(),
+                    dec.dual_expert != 0
                 );
+                if let Some(ev) = exec {
+                    println!(
+                        "Exec:    {} B4={} ({:.2} ms) tag=0x{:08X} | {}",
+                        ev.name, ev.b4.label(), ev.elapsed_ms, ev.numeric_tag, ev.summary_line
+                    );
+                }
+            }
+        }
+        "route-batch" => {
+            let do_exec = args.iter().any(|a| a == "--exec");
+            let do_json = args.iter().any(|a| a == "--json");
+            for a in &args[1..] {
+                if a != "--exec" && a != "--json" {
+                    eprintln!("usage: meta route-batch [--exec] --json");
+                    process::exit(2);
+                }
+            }
+            let mut eng = MetaEngine::new();
+            let stdin = io::stdin();
+            let mut json_items = Vec::new();
+            for line in stdin.lock().lines() {
+                let line = line.unwrap_or_else(|e| {
+                    eprintln!("stdin read error: {e}");
+                    process::exit(1);
+                });
+                let q = line.trim();
+                if q.is_empty() {
+                    continue;
+                }
+                let (dec, exec) = route_single_query(&mut eng, q, do_exec);
+                if do_json {
+                    json_items.push(format_route_json(q, &dec, exec.as_ref()));
+                } else {
+                    let gate = B4State::from_u32(dec.b4_gate);
+                    println!(
+                        "{} -> top1={} ({}) top2={} ({}) tier={} gate={} dual={}",
+                        q,
+                        EXPERTS[dec.top1_id as usize].name,
+                        dec.top1_q16,
+                        EXPERTS[dec.top2_id as usize].name,
+                        dec.top2_q16,
+                        MetaTier::from_u32(dec.tier).label(),
+                        gate.label(),
+                        dec.dual_expert != 0
+                    );
+                }
+            }
+            if do_json {
+                println!("[{}]", json_items.join(","));
             }
         }
         "chain" => {
@@ -633,5 +737,27 @@ mod tests {
         assert!(validate_typed_ir("LEX", "decode", None, None).is_err());
         assert!(validate_typed_ir("LEX", "decode", Some("su3cl3 gti cmomit"), None).is_ok());
         assert!(validate_typed_ir("NODE", "dbsp-demo", Some("extra"), None).is_err());
+    }
+
+    #[test]
+    fn route_json_and_ai_agent_keyword_routing() {
+        let mut eng = MetaEngine::new();
+        let (dec, _) = route_single_query(&mut eng, "coding agents", false);
+        let top1 = EXPERTS[dec.top1_id as usize].name;
+        assert_ne!(top1, "ECON", "coding agents must not route to ECON");
+        assert!(top1 == "NODE" || top1 == "INFO", "unexpected top1={top1}");
+
+        let (dec_bio, _) = route_single_query(&mut eng, "protein structure prediction", false);
+        assert_eq!(EXPERTS[dec_bio.top1_id as usize].name, "CHEM");
+
+        let (dec_econ, _) = route_single_query(&mut eng, "auction incentive clearinghouse margin", false);
+        assert_eq!(EXPERTS[dec_econ.top1_id as usize].name, "ECON");
+
+        let json_line = format_route_json("coding agents", &dec, None);
+        assert!(json_line.starts_with('{') && json_line.ends_with('}'));
+        assert!(json_line.contains("\"query\":\"coding agents\""));
+        assert!(json_line.contains("\"top1\":"));
+        assert!(json_line.contains("\"b4_gate\":"));
+        assert!(!json_line.contains("\"exec\":"));
     }
 }

@@ -2,6 +2,7 @@
 #include "meta_ring0.h"
 #include "meta_flow_gate.h"
 #include "meta_schema_hash.h"
+#include "flow_lat4_holonomy_ring0.h"
 
 /* Typed directional/symmetric cross-domain morphism masks across the 15 FLOW experts.
  * Ensures cross-expert composition obeys domain closure (verified by Cech H^1 gate). */
@@ -486,6 +487,29 @@ int meta_ring0_selftest(void) {
     }
     if (meta_cbf_action_gate(&eng, hs, 2u, INT64_C(-65536), INT64_C(0), &viol) != (uint32_t)META_B4_FALSE || viol == 0u) {
         return 11;
+    }
+
+    /* 8. Exhaustive B4 k-join and Z4 path-defect holonomy parity against FLOW SSOT */
+    for (uint32_t a = 0u; a < 4u; ++a) {
+        for (uint32_t b = 0u; b < 4u; ++b) {
+            if (meta_b4_join(a, b) != (uint32_t)flow_lat4_join_k((uint8_t)a, (uint8_t)b)) {
+                return 12;
+            }
+        }
+    }
+    for (uint32_t g01 = 0u; g01 < 4u; ++g01) {
+        for (uint32_t g12 = 0u; g12 < 4u; ++g12) {
+            for (uint32_t g02 = 0u; g02 < 4u; ++g02) {
+                uint64_t packed = mr_eval_gate_fir((uint32_t)META_B4_TRUE, (uint32_t)META_B4_TRUE, g01, g12, g02);
+                uint32_t fir_hol = (uint32_t)(packed & UINT64_C(3));
+                uint32_t fir_flag = (uint32_t)((packed >> 4u) & UINT64_C(1));
+                uint32_t sdk_hol = (uint32_t)flow_z4_path_defect3((uint8_t)g01, (uint8_t)g12, (uint8_t)g02);
+                uint32_t sdk_flag = (sdk_hol != 0u) ? 1u : 0u;
+                if (fir_hol != sdk_hol || fir_flag != sdk_flag) {
+                    return 13;
+                }
+            }
+        }
     }
 
     return 0;

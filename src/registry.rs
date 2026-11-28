@@ -26,6 +26,7 @@ pub const EXPERTS: [ExpertSpec; 15] = [
         keywords: &[
             "math", "lattice", "e8", "homology", "betti", "manifold", "k3", "prime", "group",
             "cohomology", "theorem", "cryptography", "algebra", "topology", "s2", "t2",
+            "optimization", "graph", "spectral", "convex",
         ],
     },
     ExpertSpec {
@@ -48,6 +49,7 @@ pub const EXPERTS: [ExpertSpec; 15] = [
         keywords: &[
             "chem", "chemistry", "molecule", "molecular", "orbital", "fci", "hartree", "fock",
             "electron", "bond", "reaction", "atom", "hamiltonian", "stoichiometry", "catalyst",
+            "protein", "compbio", "peptide", "ligand", "folding", "biomolecular", "structure",
         ],
     },
     ExpertSpec {
@@ -59,6 +61,7 @@ pub const EXPERTS: [ExpertSpec; 15] = [
         keywords: &[
             "quantum", "qubit", "qec", "qcc", "ftqc", "clifford", "t-gate", "magic", "surface",
             "decoder", "stabilizer", "shor", "kyber", "dilithium", "circuit", "qldpc",
+            "post-quantum", "entanglement", "annealing", "algorithm",
         ],
     },
     ExpertSpec {
@@ -70,6 +73,7 @@ pub const EXPERTS: [ExpertSpec; 15] = [
         keywords: &[
             "ele", "circuit", "em", "electromagnetic", "passivity", "sparameter", "kyp",
             "silicon", "rtl", "verilator", "sbox", "masking", "power", "impedance", "antenna",
+            "hardware", "inference", "chip", "asic", "fpga", "accelerator", "cuda", "tensor",
         ],
     },
     ExpertSpec {
@@ -81,6 +85,7 @@ pub const EXPERTS: [ExpertSpec; 15] = [
         keywords: &[
             "robot", "robo", "kinematics", "6-dof", "torque", "manipulator", "vla", "contact",
             "locomotion", "actuator", "collision", "trajectory", "gripper", "mujoco", "safety",
+            "autonomous", "reinforcement", "control", "navigation", "action",
         ],
     },
     ExpertSpec {
@@ -92,6 +97,7 @@ pub const EXPERTS: [ExpertSpec; 15] = [
         keywords: &[
             "econ", "economy", "arbitrage", "auction", "equilibrium", "nash", "mechanism",
             "payoff", "welfare", "pricing", "incentive", "martingale", "drc", "regulatory",
+            "clearinghouse", "margin",
         ],
     },
     ExpertSpec {
@@ -114,6 +120,7 @@ pub const EXPERTS: [ExpertSpec; 15] = [
         keywords: &[
             "info", "kolmogorov", "solomonoff", "hutter", "mdl", "bpb", "shannon", "compress",
             "entropy", "ctw", "ppm", "universal", "prior", "bitstream", "codec",
+            "coding", "diagnostic", "diagnostics", "observability", "telemetry", "neural",
         ],
     },
     ExpertSpec {
@@ -125,6 +132,7 @@ pub const EXPERTS: [ExpertSpec; 15] = [
         keywords: &[
             "node", "distributed", "wal", "dbsp", "consensus", "udp", "snapshot", "raft",
             "replication", "deterministic", "simulation", "vm", "compactor", "storage",
+            "agent", "agents", "agentic", "orchestration", "harness", "runtime", "datacenter",
         ],
     },
     ExpertSpec {
@@ -136,6 +144,7 @@ pub const EXPERTS: [ExpertSpec; 15] = [
         keywords: &[
             "sound", "belnap", "b4", "sheaf", "cech", "holonomy", "epistemic", "paraconsistent",
             "presupposition", "contradiction", "vendler", "cohomology", "modal", "logic",
+            "policy", "norm", "guardrail", "alignment", "behavior", "reasoning", "verification",
         ],
     },
     ExpertSpec {
@@ -158,6 +167,7 @@ pub const EXPERTS: [ExpertSpec; 15] = [
         keywords: &[
             "bloom", "metal", "gpu", "shader", "render", "sdf", "raster", "vrs", "ui", "frame",
             "triangle", "embodied", "canvas", "scene", "graphics",
+            "visual", "vision", "meshlet", "raymarching", "diffusion",
         ],
     },
     ExpertSpec {
@@ -169,6 +179,8 @@ pub const EXPERTS: [ExpertSpec; 15] = [
         keywords: &[
             "lex", "bopomofo", "daqian", "keyboard", "viterbi", "homophone", "token", "zhuyin",
             "disambig", "phonology", "typingslip", "su3cl3", "nlp", "morpheme", "qwerty",
+            "llm", "llms", "language", "natural", "prompt", "semantic", "generative",
+            "tool-using", "claude",
         ],
     },
     ExpertSpec {
@@ -180,6 +192,7 @@ pub const EXPERTS: [ExpertSpec; 15] = [
         keywords: &[
             "time", "causal", "jsd", "phase", "drift", "scar", "epoch", "chronometer", "regime",
             "forecast", "horizon", "crystallize", "fracton", "temporal", "diachronic",
+            "emergence", "chronological", "citation", "trend",
         ],
     },
 ];
@@ -576,7 +589,7 @@ pub const CLI_SPEC: &[CliOpSpec] = &[
     },
 ];
 
-fn json_escape(s: &str) -> String {
+pub fn json_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
     for ch in s.chars() {
