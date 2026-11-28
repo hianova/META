@@ -34,6 +34,7 @@ python3 benchmarks/wormhole_fusion_bench.py
 python3 router/neural_router.py
 python3 router/gap_stress_bench.py
 python3 benchmarks/cli_spec_ablation.py
+python3 benchmarks/super_node_quant_ablation.py
 python3 benchmarks/meta_gap2_ood_oracle.py
 ```
 
@@ -65,3 +66,14 @@ python3 benchmarks/meta_gap2_ood_oracle.py
 | `INT3` | `0.0%` | `9.1%` | `22.7%` | `31.8%` | `31.8%` | `31.8%` | **`31.8%`** |
 
   - **Gap 2 (Open-World OOD vs Formal vs Conflict, 60 blind prompts)**: Single-sided `max_domain_cosine` yields `AUROC = 0.819` (`72.0%` OOD false certification at `BF16`). Adding an **explicit 16th OOD prototype** $\mu_{\text{OOD}}$ calibrated strictly on the held-out 8-prompt kitchen/lifestyle split lifts separation to **`AUROC = 1.000`** (`BF16`, `INT8`, `4.0%` OOD false cert, `100.0%` In-Domain certified), **`0.992`** at `INT4` (`12.0%` OOD false cert), and **`0.894`** at `INT3`.
+  - **Super-Node Mixed-Precision vs Uniform Fixed-INT (`benchmarks/super_node_quant_ablation.py`, `router/results_super_node_ablation_m1.json`)**: Protecting only Top-`1%` activation-salient input channels (calibrated strictly on `TRAIN_QUERIES`) in `BF16` eliminates the uniform `INT3` cliff at **`3.25`–`3.28` effective bpp**: `Gap 1 C3` jumps **`31.8%` $\to$ `81.8%`**, `SAE Top-1` **`13.3%` $\to$ `42.2%`**, `15D Top-3` **`62.2%` $\to$ `82.2%`** (`1%ch+0.1%wt`), and `Gap 2 OOD16 AUROC` **`0.906` $\to$ `0.987`**. Below that rate-distortion knee (`INT2` ternary post-training RTN at `2.13`–`2.47 bpp`), even `2%ch+0.2%wt` Super-Node protection collapses (`22.7%` Gap 1, `0.490` AUROC), confirming the mandatory role of Ring-0 $\mathcal{B}_4 = \bot$ abstention.
+
+| Regime | Eff bpp | `15D Top-1` | `15D Top-3` | `SAE Top-1` | `Gap 1 C3` | `Gap 2 AUROC` | `OOD FalseCert` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `BF16` | `16.000` | `73.3%` | `84.4%` | `62.2%` | `77.3%` | `1.000` | `4.0%` |
+| `Uniform INT4` | `4.125` | `66.7%` | `82.2%` | `53.3%` | `90.9%` | `0.992` | `16.0%` |
+| `Uniform INT3` | `3.125` | `40.0%` | `62.2%` | `13.3%` | `31.8%` | `0.906` | `48.0%` |
+| **`SuperNode INT3 (1% ch)`** | `3.249` | `48.9%` | `71.1%` | `42.2%` | **`81.8%`** | `0.947` | `20.0%` |
+| **`SuperNode INT3 (1%ch+0.1%wt)`** | `3.278` | `48.9%` | **`82.2%`** | `42.2%` | `68.2%` | **`0.987`** | `36.0%` |
+| `Uniform INT2 (ternary)` | `2.125` | `8.9%` | `24.4%` | `4.4%` | `9.1%` | `0.576` | `84.0%` |
+| `SuperNode INT2 (2%ch+0.2%wt)` | `2.467` | `11.1%` | `22.2%` | `8.9%` | `22.7%` | `0.490` | `100.0%` |
