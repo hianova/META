@@ -289,6 +289,426 @@ fn run_expert_with_args(expert_id: usize, args: &[String]) -> ExecVerdict {
     }
 }
 
+/// Typed CLI Spec schema definitions mirroring explicit semantic interfaces (zero-dep SSOT).
+#[derive(Clone, Copy, Debug)]
+pub struct ArgEnumSpec {
+    pub value: &'static str,
+    pub description: &'static str,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ArgSpec {
+    pub name: &'static str,
+    pub kind: &'static str,
+    pub required: bool,
+    pub description: &'static str,
+    pub pattern: Option<&'static str>,
+    pub values: &'static [ArgEnumSpec],
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct CliOpSpec {
+    pub id: &'static str,
+    pub expert: &'static str,
+    pub op: &'static str,
+    pub summary: &'static str,
+    pub domain_semantics: &'static str,
+    pub args: &'static [ArgSpec],
+}
+
+const LATTICE_PRESETS: [ArgEnumSpec; 8] = [
+    ArgEnumSpec {
+        value: "e8",
+        description: "Positive-definite even unimodular E8 root lattice of rank 8 and signature +8",
+    },
+    ArgEnumSpec {
+        value: "neg_e8",
+        description: "Negative-definite even unimodular lattice inverse to E8 with signature -8",
+    },
+    ArgEnumSpec {
+        value: "h",
+        description: "Rank-2 indefinite even unimodular hyperbolic plane lattice H with signature 0",
+    },
+    ArgEnumSpec {
+        value: "cp2",
+        description: "Rank-1 odd positive-definite intersection form on complex projective plane CP2",
+    },
+    ArgEnumSpec {
+        value: "s2xs2",
+        description: "Even unimodular intersection form on Cartesian product of two 2-spheres S2 x S2",
+    },
+    ArgEnumSpec {
+        value: "enriques",
+        description: "Rank-10 indefinite lattice invariant for an Enriques algebraic surface",
+    },
+    ArgEnumSpec {
+        value: "k3",
+        description: "Even unimodular K3 surface intersection lattice of rank 22 and signature -16",
+    },
+    ArgEnumSpec {
+        value: "2e8",
+        description: "Direct sum of two E8 root lattices forming a rank-16 positive-definite form",
+    },
+];
+
+const HOMOLOGY_PRESETS: [ArgEnumSpec; 6] = [
+    ArgEnumSpec {
+        value: "s2",
+        description: "Compact orientable 2-sphere surface manifold S2 with Euler characteristic 2",
+    },
+    ArgEnumSpec {
+        value: "t2",
+        description: "Flat orientable 2-torus manifold T2 with genus 1 and Euler characteristic 0",
+    },
+    ArgEnumSpec {
+        value: "rp2",
+        description: "Non-orientable real projective plane RP2 carrying Z/2Z first homology torsion",
+    },
+    ArgEnumSpec {
+        value: "klein",
+        description: "Compact non-orientable Klein bottle manifold with Z + Z/2Z torsion homology",
+    },
+    ArgEnumSpec {
+        value: "s3",
+        description: "Simply connected 3-dimensional hypersphere S3 with vanishing middle Betti numbers",
+    },
+    ArgEnumSpec {
+        value: "s4",
+        description: "Compact 4-dimensional hypersphere S4 with Betti numbers b0=1 and b4=1",
+    },
+];
+
+const BOOL_FLAG_ENUM: [ArgEnumSpec; 2] = [
+    ArgEnumSpec {
+        value: "0",
+        description: "Fundamental group pi_1 is non-trivial",
+    },
+    ArgEnumSpec {
+        value: "1",
+        description: "Manifold is simply connected with trivial fundamental group pi_1 = 1",
+    },
+];
+
+const LATTICE_ARGS: [ArgSpec; 1] = [ArgSpec {
+    name: "preset",
+    kind: "enum",
+    required: true,
+    description: "Canonical bilinear intersection lattice preset identifier",
+    pattern: None,
+    values: &LATTICE_PRESETS,
+}];
+
+const HOMOLOGY_ARGS: [ArgSpec; 1] = [ArgSpec {
+    name: "preset",
+    kind: "enum",
+    required: true,
+    description: "Compact topological space preset for cellular Betti and torsion computation",
+    pattern: None,
+    values: &HOMOLOGY_PRESETS,
+}];
+
+const DIM_ARGS: [ArgSpec; 2] = [
+    ArgSpec {
+        name: "dim",
+        kind: "integer",
+        required: true,
+        description: "Topological manifold dimension as an unsigned integer",
+        pattern: Some("^[0-9]+$"),
+        values: &[],
+    },
+    ArgSpec {
+        name: "pi1_trivial",
+        kind: "enum",
+        required: false,
+        description: "Flag indicating whether the fundamental group is trivial",
+        pattern: None,
+        values: &BOOL_FLAG_ENUM,
+    },
+];
+
+const LEX_DECODE_ARGS: [ArgSpec; 1] = [ArgSpec {
+    name: "raw",
+    kind: "literal_token",
+    required: true,
+    description: "Raw QWERTY Daqian bopomofo keystroke string containing ASCII letters, digits, or phonetic punctuation",
+    pattern: Some("^[a-z0-9,./;-]{4,}$"),
+    values: &[],
+}];
+
+const INFO_PATH_ARGS: [ArgSpec; 1] = [ArgSpec {
+    name: "path",
+    kind: "path",
+    required: false,
+    description: "Filesystem path to target byte stream for bits-per-byte compression evaluation",
+    pattern: None,
+    values: &[],
+}];
+
+pub const CLI_SPEC: &[CliOpSpec] = &[
+    CliOpSpec {
+        id: "math.classify_lattice",
+        expert: "MATH",
+        op: "classify-lattice",
+        summary: "Classify symmetric unimodular bilinear lattice forms by rank, parity, and signature invariants.",
+        domain_semantics: "Pure algebraic topology and quadratic form classification across definite and indefinite manifold intersection pairings.",
+        args: &LATTICE_ARGS,
+    },
+    CliOpSpec {
+        id: "math.classify_homology",
+        expert: "MATH",
+        op: "classify-homology",
+        summary: "Compute cellular homology groups, Betti numbers, torsion coefficients, and Euler characteristic of a manifold.",
+        domain_semantics: "Discrete algebraic topology and CW-complex chain boundary reduction for low-dimensional manifolds.",
+        args: &HOMOLOGY_ARGS,
+    },
+    CliOpSpec {
+        id: "math.classify_dim",
+        expert: "MATH",
+        op: "classify-dim",
+        summary: "Inspect surgery L-group obstruction and topological classification invariants for a given manifold dimension.",
+        domain_semantics: "Differential and topological manifold surgery theory parameterized by dimension and fundamental group.",
+        args: &DIM_ARGS,
+    },
+    CliOpSpec {
+        id: "nature.check_cohomology",
+        expert: "NATURE",
+        op: "check-cohomology",
+        summary: "Verify non-trivial Mobius strip sheaf cohomology holonomy obstruction in group Z4.",
+        domain_semantics: "Discrete sheaf cohomology and local-to-global gluing obstruction verification.",
+        args: &[],
+    },
+    CliOpSpec {
+        id: "nature.check_cancellation",
+        expert: "NATURE",
+        op: "check-cancellation",
+        summary: "Audit cross-pillar washout cancellation law consistency invariant and return certified verdict.",
+        domain_semantics: "Cross-domain conservation cancellation and symmetry consistency law verifier.",
+        args: &[],
+    },
+    CliOpSpec {
+        id: "nature.check_freeze",
+        expert: "NATURE",
+        op: "check-freeze",
+        summary: "Verify invariant topological freezing and scale-separation bounds under cross-domain perturbation.",
+        domain_semantics: "Renormalization invariance and conservation stability check across physical and epistemic scales.",
+        args: &[],
+    },
+    CliOpSpec {
+        id: "nature.check_epistemic",
+        expert: "NATURE",
+        op: "check-epistemic",
+        summary: "Evaluate cross-pillar epistemic consistency limits and logical admissibility constraints.",
+        domain_semantics: "Epistemic coherence boundary verifier connecting mathematical invariants and empirical state logic.",
+        args: &[],
+    },
+    CliOpSpec {
+        id: "node.vm_demo",
+        expert: "NODE",
+        op: "vm-demo",
+        summary: "Execute deterministic replicated bytecode virtual machine trace with step fuel metering and state snapshot hash.",
+        domain_semantics: "Deterministic fault-tolerant state-machine VM execution with gas/fuel accounting and snapshot digest.",
+        args: &[],
+    },
+    CliOpSpec {
+        id: "node.dbsp_demo",
+        expert: "NODE",
+        op: "dbsp-demo",
+        summary: "Verify exact incremental differential dataflow DBSP relational stream state synchronization against full recompute.",
+        domain_semantics: "Streaming Z-set incremental circuit maintenance and relational view synchronization in DBSP.",
+        args: &[],
+    },
+    CliOpSpec {
+        id: "node.wal_audit",
+        expert: "NODE",
+        op: "wal-audit",
+        summary: "Audit write-ahead transaction log segment integrity and deterministic crash-recovery replay invariants.",
+        domain_semantics: "Replicated storage engine durability and deterministic write-ahead log sequence verification.",
+        args: &[],
+    },
+    CliOpSpec {
+        id: "lex.decode",
+        expert: "LEX",
+        op: "decode",
+        summary: "Decode zero-switch Taiwanese Daqian keyboard bopomofo phonetic keystrokes into Traditional Chinese characters.",
+        domain_semantics: "Noisy-channel Viterbi phonological decoding over Zhuyin QWERTY keyboard layouts without English mode switching.",
+        args: &LEX_DECODE_ARGS,
+    },
+    CliOpSpec {
+        id: "lex.disambig",
+        expert: "LEX",
+        op: "disambig",
+        summary: "Run homophone disambiguation benchmark using contextual discourse fibers over Chinese word lattices.",
+        domain_semantics: "Context-sensitive Chinese homophone resolution over phonetic character ambiguities.",
+        args: &[],
+    },
+    CliOpSpec {
+        id: "lex.evolve",
+        expert: "LEX",
+        op: "evolve",
+        summary: "Execute online lexicon adaptation and adaptive key-transition heatmap telemetry verification.",
+        domain_semantics: "Incremental user keyboard adaptation and dynamic phonological prior calibration.",
+        args: &[],
+    },
+    CliOpSpec {
+        id: "info.eval_bpb",
+        expert: "INFO",
+        op: "eval-bpb",
+        summary: "Measure universal bits-per-byte lossless compression rate over a file using context-tree weighting.",
+        domain_semantics: "Algorithmic information theory Minimum Description Length compression measurement.",
+        args: &INFO_PATH_ARGS,
+    },
+];
+
+fn json_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                use std::fmt::Write;
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// Emit the machine-readable Typed CLI Spec (`meta.cli.spec.v1`) as canonical JSON.
+pub fn cli_spec_json() -> String {
+    use std::fmt::Write;
+    let mut out = String::with_capacity(8192);
+    out.push_str("{\n  \"schema_version\": \"meta.cli.spec.v1\",\n  \"operations\": [\n");
+    for (oi, spec) in CLI_SPEC.iter().enumerate() {
+        let _ = writeln!(out, "    {{");
+        let _ = writeln!(out, "      \"id\": {},", json_escape(spec.id));
+        let _ = writeln!(out, "      \"expert\": {},", json_escape(spec.expert));
+        let _ = writeln!(out, "      \"op\": {},", json_escape(spec.op));
+        let _ = writeln!(out, "      \"summary\": {},", json_escape(spec.summary));
+        let _ = writeln!(
+            out,
+            "      \"domain_semantics\": {},",
+            json_escape(spec.domain_semantics)
+        );
+        out.push_str("      \"args\": [");
+        if spec.args.is_empty() {
+            out.push_str("]\n");
+        } else {
+            out.push('\n');
+            for (ai, arg) in spec.args.iter().enumerate() {
+                out.push_str("        {\n");
+                let _ = writeln!(out, "          \"name\": {},", json_escape(arg.name));
+                let _ = writeln!(out, "          \"kind\": {},", json_escape(arg.kind));
+                let _ = writeln!(out, "          \"required\": {},", arg.required);
+                let _ = writeln!(
+                    out,
+                    "          \"description\": {},",
+                    json_escape(arg.description)
+                );
+                match arg.pattern {
+                    Some(pat) => {
+                        let _ = writeln!(out, "          \"pattern\": {},", json_escape(pat));
+                    }
+                    None => out.push_str("          \"pattern\": null,\n"),
+                }
+                out.push_str("          \"values\": [");
+                if arg.values.is_empty() {
+                    out.push_str("]\n");
+                } else {
+                    out.push('\n');
+                    for (vi, val) in arg.values.iter().enumerate() {
+                        let comma = if vi + 1 < arg.values.len() { "," } else { "" };
+                        let _ = writeln!(
+                            out,
+                            "            {{\"value\": {}, \"description\": {}}}{}",
+                            json_escape(val.value),
+                            json_escape(val.description),
+                            comma
+                        );
+                    }
+                    out.push_str("          ]\n");
+                }
+                let comma = if ai + 1 < spec.args.len() { "," } else { "" };
+                let _ = writeln!(out, "        }}{comma}");
+            }
+            out.push_str("      ]\n");
+        }
+        let comma = if oi + 1 < CLI_SPEC.len() { "," } else { "" };
+        let _ = writeln!(out, "    }}{comma}");
+    }
+    out.push_str("  ]\n}");
+    out
+}
+
+fn validate_one_arg(arg: &ArgSpec, raw: Option<&str>) -> Result<(), String> {
+    let Some(v) = raw.filter(|s| !s.is_empty()) else {
+        if arg.required {
+            return Err(format!("missing required typed arg '{}'", arg.name));
+        }
+        return Ok(());
+    };
+    match arg.kind {
+        "enum" => {
+            if !arg.values.iter().any(|ev| ev.value == v) {
+                return Err(format!("invalid enum value '{v}' for arg '{}'", arg.name));
+            }
+        }
+        "integer" => {
+            if v.parse::<u32>().is_err() {
+                return Err(format!("invalid integer '{v}' for arg '{}'", arg.name));
+            }
+        }
+        "literal_token" => {
+            if !v.bytes().all(|b| b.is_ascii() && !b.is_ascii_control()) {
+                return Err(format!("invalid literal_token '{v}' for arg '{}'", arg.name));
+            }
+        }
+        "path" => {
+            if v.trim().is_empty() {
+                return Err(format!("empty path for arg '{}'", arg.name));
+            }
+        }
+        other => {
+            return Err(format!("unsupported arg kind '{other}'"));
+        }
+    }
+    Ok(())
+}
+
+/// Validate parameterized IR arguments deterministically against `CLI_SPEC`.
+pub fn validate_typed_ir(
+    expert_name: &str,
+    op: &str,
+    arg1: Option<&str>,
+    arg2: Option<&str>,
+) -> Result<(), String> {
+    let Some(spec) = CLI_SPEC
+        .iter()
+        .find(|s| s.expert.eq_ignore_ascii_case(expert_name) && s.op == op)
+    else {
+        return Ok(());
+    };
+    if spec.args.is_empty() && (arg1.is_some() || arg2.is_some()) {
+        return Err(format!("unexpected argument for {} {}", spec.expert, spec.op));
+    }
+    if spec.args.len() == 1 && arg2.is_some() {
+        return Err(format!("too many arguments for {} {}", spec.expert, spec.op));
+    }
+    if let Some(a0) = spec.args.first() {
+        validate_one_arg(a0, arg1)?;
+    }
+    if let Some(a1) = spec.args.get(1) {
+        validate_one_arg(a1, arg2)?;
+    }
+    Ok(())
+}
+
 /// Execute parameterized typed IR command strictly grounded in sibling expert CLIs.
 pub fn exec_typed_ir(
     expert_name: &str,
@@ -300,6 +720,8 @@ pub fn exec_typed_ir(
         .iter()
         .position(|e| e.name.eq_ignore_ascii_case(expert_name))
         .ok_or_else(|| format!("unknown expert: {expert_name}"))?;
+
+    validate_typed_ir(expert_name, op, arg1, arg2)?;
 
     let args: Vec<String> = match EXPERTS[eid].name {
         "MATH" => match op {

@@ -5,7 +5,7 @@ mod router;
 
 use ffi::{B4State, MetaEngine, MetaHalfspaceRaw, MetaTier, META_MAX_EXPERTS};
 use lex_chain::{run_verified_chain, run_verified_chain_tiered};
-use registry::{exec_typed_ir, probe_expert_live, EXPERTS};
+use registry::{cli_spec_json, exec_typed_ir, probe_expert_live, EXPERTS};
 use router::{parse_scores_json, score_query_q16};
 use std::env;
 use std::fs;
@@ -20,6 +20,7 @@ fn print_usage() {
           meta list                                   List all 15 expert domains and binary discovery status\n\
           meta route <query...> [--exec]              Score & route query through Ring-0 gate (optional live exec)\n\
           meta chain <query...>                       Run full Router -> Live Expert -> Sheaf H^1 -> LEX Firewall chain\n\
+          meta cli-spec [--json]                      Emit machine-readable Standard Typed CLI Spec (meta.cli.spec.v1)\n\
           meta exec-ir <EXPERT> <OP> [ARG1] [ARG2]    Execute parameterized Typed IR command on sibling expert\n\
           meta trace-pack <out.flwa>                  Pack Ring-0 engine telemetry into compact FLWA binary wire\n\
           meta trace-unpack <in.flwa>                 Verify & decode FLWA binary wire telemetry snapshot\n\
@@ -288,6 +289,13 @@ fn main() {
             println!("Router Top-1 Acc:  {top1_ok}/{total} ({acc_pct:.1}%) | Dual-Expert Dispatches={dual_cnt}");
             println!("Live Proof Cert:   {exec_cert_ok}/{total} ({cert_pct:.1}%) exited B4=T with Sheaf H^1=0");
             println!("LEX Adversarial:   {blk_tot}/{inj_tot} ({blk_pct:.1}%) hallucinations blocked by Ring-0 Firewall");
+        }
+        "cli-spec" => {
+            if args.iter().skip(1).any(|a| a != "--json") {
+                eprintln!("usage: meta cli-spec [--json]");
+                process::exit(2);
+            }
+            println!("{}", cli_spec_json());
         }
         "exec-ir" => {
             if args.len() < 3 {
@@ -603,5 +611,25 @@ mod tests {
         let hs = [MetaHalfspaceRaw { ax_q16: 65_536, ay_q16: 0, b_q16: 0 }];
         assert_eq!(eng.cbf_action_gate(&hs, 65_536, 0), (B4State::True, 0));
         assert_eq!(eng.cbf_action_gate(&hs, -65_536, 0), (B4State::False, 1));
+    }
+
+    #[test]
+    fn cli_spec_manifest_and_typed_validation() {
+        use crate::registry::{validate_typed_ir, CLI_SPEC};
+        let spec_json = cli_spec_json();
+        assert!(spec_json.contains("\"schema_version\": \"meta.cli.spec.v1\""));
+        assert_eq!(CLI_SPEC.len(), 14);
+        for op in CLI_SPEC {
+            assert!(
+                spec_json.contains(&format!("\"id\": \"{}\"", op.id)),
+                "missing op {} in cli-spec JSON",
+                op.id
+            );
+        }
+        assert!(validate_typed_ir("MATH", "classify-lattice", Some("e8"), None).is_ok());
+        assert!(validate_typed_ir("MATH", "classify-lattice", Some("bogus_preset"), None).is_err());
+        assert!(validate_typed_ir("LEX", "decode", None, None).is_err());
+        assert!(validate_typed_ir("LEX", "decode", Some("su3cl3 gti cmomit"), None).is_ok());
+        assert!(validate_typed_ir("NODE", "dbsp-demo", Some("extra"), None).is_err());
     }
 }

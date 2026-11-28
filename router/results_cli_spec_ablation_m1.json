@@ -1,0 +1,293 @@
+{
+  "schema_version": "meta.cli.spec.v1",
+  "model": "unsloth/gemma-3-270m",
+  "ir_tasks": 22,
+  "spec_ops": 14,
+  "spec_flat_entries": 26,
+  "elapsed_sec": 32.93667387962341,
+  "ablation": [
+    {
+      "regime": "BF16",
+      "bits": 16,
+      "baseline_free_cert_acc": 0.0,
+      "baseline_opaque_logp_cert_acc": 0.13636363636363635,
+      "c0_opaque_embed_cert_acc": 0.36363636363636365,
+      "c0_opaque_embed_exact_acc": 0.36363636363636365,
+      "c1_spec_raw_cert_acc": 0.4090909090909091,
+      "c1_spec_centered_cert_acc": 0.5,
+      "c1_spec_centered_exact_acc": 0.5,
+      "c2_stage1_op_acc": 0.7727272727272727,
+      "c2_typed_spec_cert_acc": 0.5454545454545454,
+      "c2_typed_spec_exact_acc": 0.5454545454545454,
+      "c1_misses": [
+        {
+          "id": "lat_e8",
+          "gt": "MATH classify-lattice e8",
+          "pred": "NODE vm-demo"
+        },
+        {
+          "id": "lat_neg_e8",
+          "gt": "MATH classify-lattice neg_e8",
+          "pred": "NODE vm-demo"
+        },
+        {
+          "id": "lat_h",
+          "gt": "MATH classify-lattice h",
+          "pred": "LEX disambig"
+        },
+        {
+          "id": "lat_cp2",
+          "gt": "MATH classify-lattice cp2",
+          "pred": "LEX disambig"
+        },
+        {
+          "id": "lat_k3",
+          "gt": "MATH classify-lattice k3",
+          "pred": "NODE dbsp-demo"
+        },
+        {
+          "id": "lat_2e8",
+          "gt": "MATH classify-lattice 2e8",
+          "pred": "NODE wal-audit"
+        },
+        {
+          "id": "hom_s2",
+          "gt": "MATH classify-homology s2",
+          "pred": "MATH classify-homology s3"
+        },
+        {
+          "id": "hom_t2",
+          "gt": "MATH classify-homology t2",
+          "pred": "MATH classify-homology klein"
+        },
+        {
+          "id": "hom_klein",
+          "gt": "MATH classify-homology klein",
+          "pred": "NATURE check-cohomology"
+        },
+        {
+          "id": "hom_s4",
+          "gt": "MATH classify-homology s4",
+          "pred": "NATURE check-cohomology"
+        },
+        {
+          "id": "lex_su3",
+          "gt": "LEX decode su3cl3",
+          "pred": "NATURE check-cancellation"
+        }
+      ],
+      "c2_misses": [
+        {
+          "id": "lat_e8",
+          "gt": "MATH classify-lattice e8",
+          "pred": "MATH classify-homology klein"
+        },
+        {
+          "id": "lat_neg_e8",
+          "gt": "MATH classify-lattice neg_e8",
+          "pred": "MATH classify-lattice 2e8"
+        },
+        {
+          "id": "lat_h",
+          "gt": "MATH classify-lattice h",
+          "pred": "MATH classify-homology klein"
+        },
+        {
+          "id": "lat_cp2",
+          "gt": "MATH classify-lattice cp2",
+          "pred": "MATH classify-homology rp2"
+        },
+        {
+          "id": "lat_s2xs2",
+          "gt": "MATH classify-lattice s2xs2",
+          "pred": "MATH classify-homology s3"
+        },
+        {
+          "id": "lat_k3",
+          "gt": "MATH classify-lattice k3",
+          "pred": "MATH classify-homology klein"
+        },
+        {
+          "id": "hom_s2",
+          "gt": "MATH classify-homology s2",
+          "pred": "MATH classify-homology klein"
+        },
+        {
+          "id": "hom_t2",
+          "gt": "MATH classify-homology t2",
+          "pred": "MATH classify-homology klein"
+        },
+        {
+          "id": "hom_s3",
+          "gt": "MATH classify-homology s3",
+          "pred": "MATH classify-homology klein"
+        },
+        {
+          "id": "hom_s4",
+          "gt": "MATH classify-homology s4",
+          "pred": "MATH classify-homology klein"
+        }
+      ]
+    },
+    {
+      "regime": "INT8",
+      "bits": 8,
+      "baseline_free_cert_acc": 0.0,
+      "baseline_opaque_logp_cert_acc": 0.045454545454545456,
+      "c0_opaque_embed_cert_acc": 0.36363636363636365,
+      "c0_opaque_embed_exact_acc": 0.36363636363636365,
+      "c1_spec_raw_cert_acc": 0.45454545454545453,
+      "c1_spec_centered_cert_acc": 0.5,
+      "c1_spec_centered_exact_acc": 0.5,
+      "c2_stage1_op_acc": 0.7727272727272727,
+      "c2_typed_spec_cert_acc": 0.5454545454545454,
+      "c2_typed_spec_exact_acc": 0.5454545454545454,
+      "c1_misses": [],
+      "c2_misses": []
+    },
+    {
+      "regime": "INT4",
+      "bits": 4,
+      "baseline_free_cert_acc": 0.0,
+      "baseline_opaque_logp_cert_acc": 0.18181818181818182,
+      "c0_opaque_embed_cert_acc": 0.45454545454545453,
+      "c0_opaque_embed_exact_acc": 0.45454545454545453,
+      "c1_spec_raw_cert_acc": 0.5,
+      "c1_spec_centered_cert_acc": 0.45454545454545453,
+      "c1_spec_centered_exact_acc": 0.45454545454545453,
+      "c2_stage1_op_acc": 0.9090909090909091,
+      "c2_typed_spec_cert_acc": 0.5454545454545454,
+      "c2_typed_spec_exact_acc": 0.5454545454545454,
+      "c1_misses": [
+        {
+          "id": "lat_e8",
+          "gt": "MATH classify-lattice e8",
+          "pred": "INFO eval-bpb"
+        },
+        {
+          "id": "lat_neg_e8",
+          "gt": "MATH classify-lattice neg_e8",
+          "pred": "NODE vm-demo"
+        },
+        {
+          "id": "lat_h",
+          "gt": "MATH classify-lattice h",
+          "pred": "LEX disambig"
+        },
+        {
+          "id": "lat_cp2",
+          "gt": "MATH classify-lattice cp2",
+          "pred": "NATURE check-cancellation"
+        },
+        {
+          "id": "lat_s2xs2",
+          "gt": "MATH classify-lattice s2xs2",
+          "pred": "NATURE check-cancellation"
+        },
+        {
+          "id": "lat_k3",
+          "gt": "MATH classify-lattice k3",
+          "pred": "INFO eval-bpb"
+        },
+        {
+          "id": "lat_2e8",
+          "gt": "MATH classify-lattice 2e8",
+          "pred": "NATURE check-cancellation"
+        },
+        {
+          "id": "hom_s2",
+          "gt": "MATH classify-homology s2",
+          "pred": "MATH classify-homology s3"
+        },
+        {
+          "id": "hom_t2",
+          "gt": "MATH classify-homology t2",
+          "pred": "MATH classify-homology s2"
+        },
+        {
+          "id": "hom_klein",
+          "gt": "MATH classify-homology klein",
+          "pred": "NATURE check-cohomology"
+        },
+        {
+          "id": "hom_s4",
+          "gt": "MATH classify-homology s4",
+          "pred": "NATURE check-cohomology"
+        },
+        {
+          "id": "lex_su3",
+          "gt": "LEX decode su3cl3",
+          "pred": "NATURE check-cancellation"
+        }
+      ],
+      "c2_misses": [
+        {
+          "id": "lat_e8",
+          "gt": "MATH classify-lattice e8",
+          "pred": "MATH classify-lattice enriques"
+        },
+        {
+          "id": "lat_neg_e8",
+          "gt": "MATH classify-lattice neg_e8",
+          "pred": "MATH classify-lattice 2e8"
+        },
+        {
+          "id": "lat_h",
+          "gt": "MATH classify-lattice h",
+          "pred": "MATH classify-lattice enriques"
+        },
+        {
+          "id": "lat_cp2",
+          "gt": "MATH classify-lattice cp2",
+          "pred": "MATH classify-lattice enriques"
+        },
+        {
+          "id": "lat_s2xs2",
+          "gt": "MATH classify-lattice s2xs2",
+          "pred": "NATURE check-cancellation"
+        },
+        {
+          "id": "lat_k3",
+          "gt": "MATH classify-lattice k3",
+          "pred": "MATH classify-homology s3"
+        },
+        {
+          "id": "hom_s2",
+          "gt": "MATH classify-homology s2",
+          "pred": "MATH classify-homology klein"
+        },
+        {
+          "id": "hom_t2",
+          "gt": "MATH classify-homology t2",
+          "pred": "MATH classify-homology klein"
+        },
+        {
+          "id": "hom_s3",
+          "gt": "MATH classify-homology s3",
+          "pred": "MATH classify-homology klein"
+        },
+        {
+          "id": "hom_s4",
+          "gt": "MATH classify-homology s4",
+          "pred": "MATH classify-homology klein"
+        }
+      ]
+    },
+    {
+      "regime": "INT3",
+      "bits": 3,
+      "baseline_free_cert_acc": 0.0,
+      "baseline_opaque_logp_cert_acc": 0.09090909090909091,
+      "c0_opaque_embed_cert_acc": 0.22727272727272727,
+      "c0_opaque_embed_exact_acc": 0.22727272727272727,
+      "c1_spec_raw_cert_acc": 0.3181818181818182,
+      "c1_spec_centered_cert_acc": 0.3181818181818182,
+      "c1_spec_centered_exact_acc": 0.3181818181818182,
+      "c2_stage1_op_acc": 0.3181818181818182,
+      "c2_typed_spec_cert_acc": 0.3181818181818182,
+      "c2_typed_spec_exact_acc": 0.3181818181818182,
+      "c1_misses": [],
+      "c2_misses": []
+    }
+  ]
+}
