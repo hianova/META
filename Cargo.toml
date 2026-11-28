@@ -1,0 +1,19 @@
+[package]
+name = "meta"
+version = "1.0.0"
+edition = "2021"
+description = "15-Domain Typed Neuro-Symbolic MoE Router, FLOW Ring-0 Static-Proof Gate & LEX Constrained Token-Chain Engine"
+license = "MIT"
+build = "build.rs"
+
+[[bin]]
+name = "meta"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = "symbols"

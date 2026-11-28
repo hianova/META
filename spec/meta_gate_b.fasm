@@ -1,0 +1,25 @@
+module meta_gate_b
+mult linear
+flags 1
+input b_a 8
+input b_b 8
+input g01 8
+input g12 8
+input g02 8
+mask3:8 = CONST 3
+c2:8 = CONST 2
+c16:8 = CONST 16
+c0:8 = CONST 0
+g_sum:8 = ADD g12 g01
+g_diff:8 = SUB g_sum g02
+hol:8 = AND g_diff mask3
+xab:8 = XOR b_a b_b
+aab:8 = AND b_a b_b
+raw_kj:8 = XOR xab aab
+kj:8 = AND raw_kj mask3
+kj_sh:8 = SHL kj c2
+h1_z:1 = EQ_ZERO hol
+h1_bit:8 = SEL h1_z c16 c0
+p0:8 = XOR hol kj_sh
+packed:8 = XOR p0 h1_bit
+output packed

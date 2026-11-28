@@ -1,0 +1,47 @@
+{
+  "model": "unsloth/gemma-3-270m",
+  "sae_repo": "google/gemma-scope-2-270m-pt",
+  "sae_file": "resid_post/layer_12_width_16k_l0_medium/params.safetensors",
+  "train_queries": 45,
+  "blind_test_queries": 45,
+  "elapsed_sec": 51.65655303001404,
+  "quant_router_table": [
+    {
+      "regime": "BF16",
+      "bits": 16,
+      "resid_top1": 0.7333333333333333,
+      "resid_top3": 0.8444444444444444,
+      "sae_top1": 0.6222222222222222,
+      "hybrid_top1": 0.6444444444444445,
+      "hybrid_top3": 0.8222222222222222
+    },
+    {
+      "regime": "INT8",
+      "bits": 8,
+      "resid_top1": 0.7111111111111111,
+      "resid_top3": 0.8444444444444444,
+      "sae_top1": 0.6222222222222222,
+      "hybrid_top1": 0.6444444444444445,
+      "hybrid_top3": 0.8222222222222222
+    },
+    {
+      "regime": "INT4",
+      "bits": 4,
+      "resid_top1": 0.6666666666666666,
+      "resid_top3": 0.8444444444444444,
+      "sae_top1": 0.5777777777777777,
+      "hybrid_top1": 0.6,
+      "hybrid_top3": 0.8
+    },
+    {
+      "regime": "INT3",
+      "bits": 3,
+      "resid_top1": 0.37777777777777777,
+      "resid_top3": 0.6444444444444445,
+      "sae_top1": 0.13333333333333333,
+      "hybrid_top1": 0.13333333333333333,
+      "hybrid_top3": 0.4444444444444444
+    }
+  ],
+  "meta_int4_end_to_end": "=== META End-to-End Neural Router -> Ring-0 Gate -> Live Expert Benchmark ===\nQueries Tested:    45 across 15 domains (25014.97 ms)\nRouter Top-1 Acc:  27/45 (60.0%) | Dual-Expert Dispatches=15\nLive Proof Cert:   38/45 (84.4%) exited B4=T with Sheaf H^1=0\nLEX Adversarial:   114/114 (100.0%) hallucinations blocked by Ring-0 Firewall"
+}

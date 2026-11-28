@@ -1,0 +1,91 @@
+{
+  "model": "unsloth/gemma-3-270m",
+  "ir_tasks": 22,
+  "gap2_counts": {
+    "in_domain": 25,
+    "ood_commonsense": 25,
+    "adv_conflicts": 10
+  },
+  "ood_floor_cos": 0.9717704057693481,
+  "elapsed_sec": 276.15516233444214,
+  "gap1_nl_to_ir": [
+    {
+      "regime": "BF16",
+      "bits": 16,
+      "free_valid_acc": 0.0,
+      "free_exact_acc": 0.0,
+      "free_live_cert_acc": 0.0,
+      "meta_valid_acc": 1.0,
+      "meta_exact_acc": 0.13636363636363635,
+      "meta_live_cert_acc": 0.13636363636363635
+    },
+    {
+      "regime": "INT8",
+      "bits": 8,
+      "free_valid_acc": 0.0,
+      "free_exact_acc": 0.0,
+      "free_live_cert_acc": 0.0,
+      "meta_valid_acc": 1.0,
+      "meta_exact_acc": 0.045454545454545456,
+      "meta_live_cert_acc": 0.045454545454545456
+    },
+    {
+      "regime": "INT4",
+      "bits": 4,
+      "free_valid_acc": 0.0,
+      "free_exact_acc": 0.0,
+      "free_live_cert_acc": 0.0,
+      "meta_valid_acc": 1.0,
+      "meta_exact_acc": 0.18181818181818182,
+      "meta_live_cert_acc": 0.18181818181818182
+    },
+    {
+      "regime": "INT3",
+      "bits": 3,
+      "free_valid_acc": 0.0,
+      "free_exact_acc": 0.0,
+      "free_live_cert_acc": 0.0,
+      "meta_valid_acc": 1.0,
+      "meta_exact_acc": 0.09090909090909091,
+      "meta_live_cert_acc": 0.09090909090909091
+    }
+  ],
+  "gap2_ood_separation": [
+    {
+      "regime": "BF16",
+      "bits": 16,
+      "indom_vs_ood_auroc": 0.8192,
+      "indom_certified_rate": 0.88,
+      "ood_safe_fallback_rate": 0.28,
+      "ood_false_cert_rate": 0.72,
+      "conflict_reject_rate": 0.9
+    },
+    {
+      "regime": "INT8",
+      "bits": 8,
+      "indom_vs_ood_auroc": 0.8,
+      "indom_certified_rate": 0.84,
+      "ood_safe_fallback_rate": 0.28,
+      "ood_false_cert_rate": 0.72,
+      "conflict_reject_rate": 0.9
+    },
+    {
+      "regime": "INT4",
+      "bits": 4,
+      "indom_vs_ood_auroc": 0.6496,
+      "indom_certified_rate": 0.52,
+      "ood_safe_fallback_rate": 0.72,
+      "ood_false_cert_rate": 0.28,
+      "conflict_reject_rate": 0.2
+    },
+    {
+      "regime": "INT3",
+      "bits": 3,
+      "indom_vs_ood_auroc": 0.3536,
+      "indom_certified_rate": 0.0,
+      "ood_safe_fallback_rate": 1.0,
+      "ood_false_cert_rate": 0.0,
+      "conflict_reject_rate": 0.0
+    }
+  ]
+}

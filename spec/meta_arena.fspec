@@ -1,0 +1,40 @@
+# META v1.0.0 freestanding 64B-aligned Routing, Sheaf & LEX-Firewall Arena Schema
+arena 81 meta_flow_arena META_FLOW_ARENA_H meta_cell64_t meta_arena_map_t meta_arena_t
+
+layout hdr meta_hdr_cell_t
+  field magic_u32 0 u32 1
+  field version_u32 32 u32 1
+  field schema_hash 64 u64 1
+  field expert_count 128 u32 1
+  field routed_queries 160 u32 1
+  field certified_dispatches 192 u32 1
+  field abstained_queries 224 u32 1
+  field firewall_rejects 256 u32 1
+  field sheaf_h1_obstructions 288 u32 1
+  field flags_u32 320 u32 1
+  field pad_tail 352 u32 5
+
+layout expert meta_expert_cell_t
+  field name_ch 0 u8 16
+  field domain_fiber 128 u64 1
+  field morphism_mask 192 u32 1
+  field dispatches 224 u32 1
+  field cert_pass 256 u32 1
+  field cert_fail 288 u32 1
+  field last_b4 320 u32 1
+  field pad_tail 352 u32 5
+
+layout trace meta_trace_cell_t
+  field query_hash 0 u64 1
+  field top1_expert 64 u32 1
+  field top2_expert 96 u32 1
+  field top1_score_q16 128 u32 1
+  field top2_score_q16 160 u32 1
+  field b4_verdict 192 u32 1
+  field h1_obs 224 u32 1
+  field firewall_drops 256 u32 1
+  field pad_tail 288 u32 7
+
+region hdr 0 1 hdr META_SLOT_HDR -
+region experts 1 16 expert META_SLOT_EXPERTS META_EXPERT_CELLS
+region traces 17 64 trace META_SLOT_TRACES META_TRACE_CELLS
