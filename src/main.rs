@@ -618,6 +618,8 @@ mod tests {
         use crate::registry::{validate_typed_ir, CLI_SPEC};
         let spec_json = cli_spec_json();
         assert!(spec_json.contains("\"schema_version\": \"meta.cli.spec.v1\""));
+        assert!(spec_json.contains("\"aliases\": ["));
+        assert!(spec_json.contains("\"hyperbolic plane\""));
         assert_eq!(CLI_SPEC.len(), 14);
         for op in CLI_SPEC {
             assert!(

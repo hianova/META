@@ -4,7 +4,7 @@
   "ir_tasks": 22,
   "spec_ops": 14,
   "spec_flat_entries": 26,
-  "elapsed_sec": 32.93667387962341,
+  "elapsed_sec": 24.798102140426636,
   "ablation": [
     {
       "regime": "BF16",
@@ -19,6 +19,8 @@
       "c2_stage1_op_acc": 0.7727272727272727,
       "c2_typed_spec_cert_acc": 0.5454545454545454,
       "c2_typed_spec_exact_acc": 0.5454545454545454,
+      "c3_structured_spec_cert_acc": 0.7727272727272727,
+      "c3_structured_spec_exact_acc": 0.7727272727272727,
       "c1_misses": [
         {
           "id": "lat_e8",
@@ -127,6 +129,33 @@
           "gt": "MATH classify-homology s4",
           "pred": "MATH classify-homology klein"
         }
+      ],
+      "c3_misses": [
+        {
+          "id": "lat_e8",
+          "gt": "MATH classify-lattice e8",
+          "pred": "MATH classify-homology klein"
+        },
+        {
+          "id": "lat_h",
+          "gt": "MATH classify-lattice h",
+          "pred": "MATH classify-homology klein"
+        },
+        {
+          "id": "lat_cp2",
+          "gt": "MATH classify-lattice cp2",
+          "pred": "MATH classify-homology rp2"
+        },
+        {
+          "id": "lat_s2xs2",
+          "gt": "MATH classify-lattice s2xs2",
+          "pred": "MATH classify-homology s2"
+        },
+        {
+          "id": "lat_k3",
+          "gt": "MATH classify-lattice k3",
+          "pred": "MATH classify-homology klein"
+        }
       ]
     },
     {
@@ -142,8 +171,11 @@
       "c2_stage1_op_acc": 0.7727272727272727,
       "c2_typed_spec_cert_acc": 0.5454545454545454,
       "c2_typed_spec_exact_acc": 0.5454545454545454,
+      "c3_structured_spec_cert_acc": 0.7727272727272727,
+      "c3_structured_spec_exact_acc": 0.7727272727272727,
       "c1_misses": [],
-      "c2_misses": []
+      "c2_misses": [],
+      "c3_misses": []
     },
     {
       "regime": "INT4",
@@ -158,6 +190,8 @@
       "c2_stage1_op_acc": 0.9090909090909091,
       "c2_typed_spec_cert_acc": 0.5454545454545454,
       "c2_typed_spec_exact_acc": 0.5454545454545454,
+      "c3_structured_spec_cert_acc": 0.9090909090909091,
+      "c3_structured_spec_exact_acc": 0.9090909090909091,
       "c1_misses": [
         {
           "id": "lat_e8",
@@ -271,6 +305,18 @@
           "gt": "MATH classify-homology s4",
           "pred": "MATH classify-homology klein"
         }
+      ],
+      "c3_misses": [
+        {
+          "id": "lat_s2xs2",
+          "gt": "MATH classify-lattice s2xs2",
+          "pred": "NATURE check-cancellation"
+        },
+        {
+          "id": "lat_k3",
+          "gt": "MATH classify-lattice k3",
+          "pred": "MATH classify-homology s2"
+        }
       ]
     },
     {
@@ -286,8 +332,11 @@
       "c2_stage1_op_acc": 0.3181818181818182,
       "c2_typed_spec_cert_acc": 0.3181818181818182,
       "c2_typed_spec_exact_acc": 0.3181818181818182,
+      "c3_structured_spec_cert_acc": 0.3181818181818182,
+      "c3_structured_spec_exact_acc": 0.3181818181818182,
       "c1_misses": [],
-      "c2_misses": []
+      "c2_misses": [],
+      "c3_misses": []
     }
   ]
 }

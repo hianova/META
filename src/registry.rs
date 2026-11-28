@@ -293,6 +293,7 @@ fn run_expert_with_args(expert_id: usize, args: &[String]) -> ExecVerdict {
 #[derive(Clone, Copy, Debug)]
 pub struct ArgEnumSpec {
     pub value: &'static str,
+    pub aliases: &'static [&'static str],
     pub description: &'static str,
 }
 
@@ -319,34 +320,42 @@ pub struct CliOpSpec {
 const LATTICE_PRESETS: [ArgEnumSpec; 8] = [
     ArgEnumSpec {
         value: "e8",
+        aliases: &["e8", "e_8"],
         description: "Positive-definite even unimodular E8 root lattice of rank 8 and signature +8",
     },
     ArgEnumSpec {
         value: "neg_e8",
+        aliases: &["neg_e8", "-e8", "negative definite", "negative-definite"],
         description: "Negative-definite even unimodular lattice inverse to E8 with signature -8",
     },
     ArgEnumSpec {
         value: "h",
+        aliases: &["hyperbolic plane", "hyperbolic", "lattice h"],
         description: "Rank-2 indefinite even unimodular hyperbolic plane lattice H with signature 0",
     },
     ArgEnumSpec {
         value: "cp2",
+        aliases: &["cp2", "cp^2", "complex projective plane"],
         description: "Rank-1 odd positive-definite intersection form on complex projective plane CP2",
     },
     ArgEnumSpec {
         value: "s2xs2",
+        aliases: &["s2xs2", "s2 x s2", "s^2 x s^2"],
         description: "Even unimodular intersection form on Cartesian product of two 2-spheres S2 x S2",
     },
     ArgEnumSpec {
         value: "enriques",
+        aliases: &["enriques"],
         description: "Rank-10 indefinite lattice invariant for an Enriques algebraic surface",
     },
     ArgEnumSpec {
         value: "k3",
+        aliases: &["k3"],
         description: "Even unimodular K3 surface intersection lattice of rank 22 and signature -16",
     },
     ArgEnumSpec {
         value: "2e8",
+        aliases: &["2e8", "e8+e8", "e8 + e8", "direct sum"],
         description: "Direct sum of two E8 root lattices forming a rank-16 positive-definite form",
     },
 ];
@@ -354,26 +363,32 @@ const LATTICE_PRESETS: [ArgEnumSpec; 8] = [
 const HOMOLOGY_PRESETS: [ArgEnumSpec; 6] = [
     ArgEnumSpec {
         value: "s2",
+        aliases: &["s2", "s^2", "2-sphere", "two-sphere"],
         description: "Compact orientable 2-sphere surface manifold S2 with Euler characteristic 2",
     },
     ArgEnumSpec {
         value: "t2",
+        aliases: &["t2", "t^2", "2-torus", "torus"],
         description: "Flat orientable 2-torus manifold T2 with genus 1 and Euler characteristic 0",
     },
     ArgEnumSpec {
         value: "rp2",
+        aliases: &["rp2", "rp^2", "real projective plane"],
         description: "Non-orientable real projective plane RP2 carrying Z/2Z first homology torsion",
     },
     ArgEnumSpec {
         value: "klein",
+        aliases: &["klein", "klein bottle"],
         description: "Compact non-orientable Klein bottle manifold with Z + Z/2Z torsion homology",
     },
     ArgEnumSpec {
         value: "s3",
+        aliases: &["s3", "s^3", "3-sphere", "3-dimensional sphere"],
         description: "Simply connected 3-dimensional hypersphere S3 with vanishing middle Betti numbers",
     },
     ArgEnumSpec {
         value: "s4",
+        aliases: &["s4", "s^4", "4-sphere", "4-dimensional sphere"],
         description: "Compact 4-dimensional hypersphere S4 with Betti numbers b0=1 and b4=1",
     },
 ];
@@ -381,10 +396,12 @@ const HOMOLOGY_PRESETS: [ArgEnumSpec; 6] = [
 const BOOL_FLAG_ENUM: [ArgEnumSpec; 2] = [
     ArgEnumSpec {
         value: "0",
+        aliases: &["0", "false", "non-trivial"],
         description: "Fundamental group pi_1 is non-trivial",
     },
     ArgEnumSpec {
         value: "1",
+        aliases: &["1", "true", "simply connected", "trivial"],
         description: "Manifold is simply connected with trivial fundamental group pi_1 = 1",
     },
 ];
@@ -624,10 +641,13 @@ pub fn cli_spec_json() -> String {
                     out.push('\n');
                     for (vi, val) in arg.values.iter().enumerate() {
                         let comma = if vi + 1 < arg.values.len() { "," } else { "" };
+                        let aliases_json: Vec<String> =
+                            val.aliases.iter().map(|a| json_escape(a)).collect();
                         let _ = writeln!(
                             out,
-                            "            {{\"value\": {}, \"description\": {}}}{}",
+                            "            {{\"value\": {}, \"aliases\": [{}], \"description\": {}}}{}",
                             json_escape(val.value),
+                            aliases_json.join(", "),
                             json_escape(val.description),
                             comma
                         );

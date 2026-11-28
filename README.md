@@ -15,7 +15,7 @@ Instead of asking dense neural weights to memorize brittle facts or run continuo
    - Enforces 3-tier epistemic routing (`TIER0:OPEN_FALLBACK` $\mathcal{B}_4=\bot$, `TIER1:CERTIFIED` $\mathcal{B}_4=T$, `TIER2:CONFLICT_REJECT` $\mathcal{B}_4=\top$), cross-domain morphism composition (`meta_morphism_connected`), Čech Sheaf gluing (`meta_sheaf_glue`), constrained token-chain candidate filtering (`meta_lex_token_firewall`), **`LEX x META`** aspect/presupposition fusion (`meta_lex_bridge_eval`), and **`ROBO x META`** Q16 halfspace safety barrier gating (`meta_cbf_action_gate`).
 3. **Zero-Dep Rust Dispatcher, Standard CLI Spec & Optional Runtime Plugin Bridge ([`src/`](src/main.rs))**:
    - `FLOW_DIR` (defaulting to `../FLOW`) is the **sole compile-time dependency** (`flow.h`, `searu.h`, `flow_wire_pack.h`, and `flow` CLI).
-   - `meta cli-spec --json` exposes the machine-readable **`meta.cli.spec.v1`** Typed CLI Spec across 14 parameterized operations (`summary`, `domain_semantics`, typed `enum`/`integer`/`literal_token`/`path` argument schemas), deterministically validated by `validate_typed_ir` before subprocess execution.
+   - `meta cli-spec --json` exposes the machine-readable **`meta.cli.spec.v1`** Typed CLI Spec across 14 parameterized operations (`summary`, `domain_semantics`, canonical `enum` `aliases`, and typed `enum`/`integer`/`literal_token`/`path` argument schemas), deterministically validated by `validate_typed_ir` before subprocess execution.
    - All 15 sibling domain engines (`MATH`, `PHY`, `CHEM`, `QUA`, `ELE`, `ROBO`, `ECON`, `MKT`, `INFO`, `NODE`, `SOUND`, `NATURE`, `BLOOM`, `LEX`, `TIME`) are **optional runtime executables** discovered under `META_EXPERTS_ROOT` (defaulting to `..`). Unavailable binaries safely abstain with `B4=BOT` without affecting compilation, Lean/Z3 proofs, or offline unit tests.
 4. **Quantized Neural Transformer Router & OOD Oracle ([`router/neural_router.py`](router/neural_router.py), [`router/gap_stress_bench.py`](router/gap_stress_bench.py), [`benchmarks/`](benchmarks/meta_gap2_ood_oracle.py))**:
    - Benchmarks `unsloth/gemma-3-270m` + `google/gemma-scope-2-270m-pt` JumpReLU SAE features across `BF16`, `INT8`, `INT4`, and `INT3` quantization, streaming `INT4` logits straight into `./target/release/meta bench-moe`, plus standalone Gap 2 explicit-16th-OOD-prototype and wormhole bridge oracles.
@@ -55,13 +55,13 @@ python3 benchmarks/meta_gap2_ood_oracle.py
   - End-to-End `INT4 -> meta bench-moe`: `27/45 (60.0%)` Top-1, `15` dual-expert compositions, `38/45 (84.4%)` exited `B4=T / H^1=0`, and `114/114 (100.0%)` injected hallucinations blocked.
 
 - **Gap 1 & Gap 2 Stress Benchmark (`router/results_gap_stress_m1.json`) & CLI Spec Ablation (`router/results_cli_spec_ablation_m1.json`)**:
-  - **Gap 1 (`NL -> Typed IR`, 22 tasks)**: Unconstrained greedy decoding yields `0.0%` schema-valid commands across all bit-widths; finite-state opaque-CLI likelihood scoring restores `100.0%` syntactic validity at `13.6% (BF16)`, `4.5% (INT8)`, `18.2% (INT4)`, and `9.1% (INT3)`. Replacing opaque CLI strings with the explicit **`meta.cli.spec.v1`** semantic interface (`benchmarks/cli_spec_ablation.py`, Two-Stage `C2`) lifts operation selection to **`77.3%` (`BF16`/`INT8`)** and **`90.9%` (`INT4`)**, lifting live-verified end-to-end Gap 1 execution to **`54.5%` (`BF16`/`INT8`/`INT4`)** and **`31.8%` (`INT3`)** (with `8/8` on `NATURE`/`NODE`/`LEX` and remaining misses isolated to small-enum dense cosine hubness).
+  - **Gap 1 (`NL -> Typed IR`, 22 tasks)**: Unconstrained greedy decoding yields `0.0%` schema-valid commands across all bit-widths; finite-state opaque-CLI likelihood scoring restores `100.0%` syntactic validity at `13.6% (BF16)`, `4.5% (INT8)`, `18.2% (INT4)`, and `9.1% (INT3)`. Replacing opaque CLI strings with the explicit **`meta.cli.spec.v1`** semantic interface (`benchmarks/cli_spec_ablation.py`, Two-Stage `C2`/`C3`) lifts operation selection to **`77.3%` (`BF16`/`INT8`)** and **`90.9%` (`INT4`)**, and pairing Stage-1 neural Op routing with spec-driven canonical `aliases` & typed slot binding (`C3`) eliminates Stage-2 enum hubness completely—delivering **`77.3%` (`BF16`/`INT8`)**, **`90.9%` (`INT4`, `20/22`)**, and **`31.8%` (`INT3`)** end-to-end live-verified execution without fine-tuning.
 
-| Regime | `A:Free` | `B:Opaque LogP` | `C0:Opaque Emb` | `C1:Spec Flat Ctr` | `C2:Spec Op Acc` | `C2:Typed Spec Cert` |
-|---|---:|---:|---:|---:|---:|---:|
-| `BF16` | `0.0%` | `13.6%` | `36.4%` | `50.0%` | `77.3%` | **`54.5%`** |
-| `INT8` | `0.0%` | `4.5%` | `36.4%` | `50.0%` | `77.3%` | **`54.5%`** |
-| `INT4` | `0.0%` | `18.2%` | `45.5%` | `45.5%` | **`90.9%`** | **`54.5%`** |
-| `INT3` | `0.0%` | `9.1%` | `22.7%` | `31.8%` | `31.8%` | **`31.8%`** |
+| Regime | `A:Free` | `B:Opaque LogP` | `C0:Opaque Emb` | `C1:Spec Flat Ctr` | `C2:Spec Op Acc` | `C2:Neural Slot` | **`C3:Schema Slot`** |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `BF16` | `0.0%` | `13.6%` | `36.4%` | `50.0%` | `77.3%` | `54.5%` | **`77.3%`** |
+| `INT8` | `0.0%` | `4.5%` | `36.4%` | `50.0%` | `77.3%` | `54.5%` | **`77.3%`** |
+| `INT4` | `0.0%` | `18.2%` | `45.5%` | `45.5%` | **`90.9%`** | `54.5%` | **`90.9%`** |
+| `INT3` | `0.0%` | `9.1%` | `22.7%` | `31.8%` | `31.8%` | `31.8%` | **`31.8%`** |
 
   - **Gap 2 (Open-World OOD vs Formal vs Conflict, 60 blind prompts)**: Single-sided `max_domain_cosine` yields `AUROC = 0.819` (`72.0%` OOD false certification at `BF16`). Adding an **explicit 16th OOD prototype** $\mu_{\text{OOD}}$ calibrated strictly on the held-out 8-prompt kitchen/lifestyle split lifts separation to **`AUROC = 1.000`** (`BF16`, `INT8`, `4.0%` OOD false cert, `100.0%` In-Domain certified), **`0.992`** at `INT4` (`12.0%` OOD false cert), and **`0.894`** at `INT3`.

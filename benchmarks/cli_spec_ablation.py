@@ -12,8 +12,10 @@ Compares on the exact 22 parameterized Gap 1 tasks (`IR_TASKS`):
   - Method C0 (control): Layer-12 residual cosine over opaque CLI command strings
   - Method C1 (Spec Flat): Layer-12 residual cosine over `meta cli-spec --json`
               natural-language semantic descriptors (spec-only mean centered)
-  - Method C2 (Spec Two-Stage Typed): Stage-1 Op semantic match + Stage-2
-              spec-driven typed slot grounding (`enum` / `literal_token`)
+  - Method C2 (Spec Two-Stage Neural): Stage-1 Op semantic match + Stage-2
+              dense cosine grounding over enum descriptions
+  - Method C3 (Spec Two-Stage Structured): Stage-1 Op semantic match + Stage-2
+              spec-driven canonical enum alias & typed token binding
 """
 
 import argparse
@@ -49,8 +51,9 @@ def extract_slot_for_op(
     op_spec: Dict[str, Any],
     query: str,
     q_vec_raw: Optional[torch.Tensor],
-    enum_proto_bank: Dict[str, Tuple[torch.Tensor, torch.Tensor, List[str]]],
+    enum_proto_bank: Dict[str, Tuple[torch.Tensor, torch.Tensor, torch.Tensor, List[str]]],
     excluded_enums: set,
+    structured_enum: bool = False,
 ) -> Optional[str]:
     args_spec = op_spec.get("args", [])
     req_args = [a for a in args_spec if a.get("required", False)]
@@ -60,7 +63,28 @@ def extract_slot_for_op(
     kind = a0["kind"]
     if kind == "enum":
         op_id = op_spec["id"]
-        mu_e, mat_e, vals_e = enum_proto_bank[op_id]
+        mu_e, mat_e, raw_e, vals_e = enum_proto_bank[op_id]
+        if structured_enum:
+            ql = query.lower()
+            best_score = (0, 0)
+            best_val: Optional[str] = None
+            for ev in a0["values"]:
+                candidates = [ev["value"]] + list(ev.get("aliases", []))
+                matched_lens: List[int] = []
+                for al in candidates:
+                    pat = r"(?<![a-z0-9_])" + re.escape(al.lower()) + r"(?![a-z0-9_])"
+                    if re.search(pat, ql):
+                        matched_lens.append(len(al))
+                if matched_lens:
+                    score = (len(set(matched_lens)), max(matched_lens))
+                    if score > best_score:
+                        best_score = score
+                        best_val = ev["value"]
+            if best_val is not None:
+                return best_val
+            assert q_vec_raw is not None
+            sims_raw = q_vec_raw @ raw_e.T
+            return vals_e[int(torch.argmax(sims_raw).item())]
         assert q_vec_raw is not None
         qc = F.normalize(q_vec_raw - mu_e, dim=0)
         sims = qc @ mat_e.T
@@ -274,8 +298,8 @@ def main():
     c1_norm_c = center_norm(c1_raw, mu_c1)
     c2_op_norm_c = center_norm(c2_op_raw, mu_c2_op)
 
-    # Pre-index enum argument spaces per op for C2 Stage-2 typed slot grounding
-    enum_proto_bank: Dict[str, Tuple[torch.Tensor, torch.Tensor, List[str]]] = {}
+    # Pre-index enum argument spaces per op for C2/C3 Stage-2 slot grounding
+    enum_proto_bank: Dict[str, Tuple[torch.Tensor, torch.Tensor, torch.Tensor, List[str]]] = {}
     for op in op_specs:
         req_args = [a for a in op.get("args", []) if a.get("required", False)]
         if req_args and req_args[0]["kind"] == "enum":
@@ -283,7 +307,7 @@ def main():
             e_texts = [f"{ev['value']}: {ev['description']}" for ev in vals]
             e_raw = extract_raw_resids(model, tok, layer_mod, device, e_texts)
             mu_e = e_raw.mean(dim=0)
-            enum_proto_bank[op["id"]] = (mu_e, center_norm(e_raw, mu_e), [ev["value"] for ev in vals])
+            enum_proto_bank[op["id"]] = (mu_e, center_norm(e_raw, mu_e), e_raw, [ev["value"] for ev in vals])
 
     task_queries = [t["q"] for t in gsb.IR_TASKS]
     exec_cache: Dict[str, Tuple[bool, str]] = {}
@@ -292,9 +316,9 @@ def main():
     print("\n=== Gap 1 Controlled CLI Spec Ablation (`gemma-3-270m`, 22 Live-Verified IR Tasks) ===")
     print(
         f"{'Regime':<6} | {'A:Free':>7} | {'B:LogP':>7} | {'C0:OpqEmb':>9} | "
-        f"{'C1:SpecRaw':>10} | {'C1:SpecCtr':>10} | {'C2:OpAcc':>8} | {'C2:TypedSpec':>12}"
+        f"{'C1:SpecCtr':>10} | {'C2:OpAcc':>8} | {'C2:NeuralSlot':>13} | {'C3:SchemaSlot':>13}"
     )
-    print("-" * 92)
+    print("-" * 96)
 
     for bits in [None, 8, 4, 3]:
         label = "BF16" if bits is None else f"INT{bits}"
@@ -348,19 +372,27 @@ def main():
             preds_c1_ctr.append((it["exp"], it["op"], arg))
         res_c1_ctr = evaluate_selection(preds_c1_ctr, gsb.IR_TASKS, exec_cache, args.meta_bin)
 
-        # C2 Two-Stage Typed Spec Interface: Stage 1 Op match -> Stage 2 Typed slot grounding
+        # C2 / C3 Two-Stage Typed Spec Interface: Stage 1 Op match -> Stage 2 Neural (C2) vs Schema Alias (C3)
         q_c2_op = center_norm(q_raw, mu_c2_op)
         sims_c2_op = q_c2_op @ c2_op_norm_c.T
         op_ok = 0
         preds_c2: List[Tuple[str, str, Optional[str]]] = []
+        preds_c3: List[Tuple[str, str, Optional[str]]] = []
         for idx, op_idx in enumerate(torch.argmax(sims_c2_op, dim=-1).tolist()):
             op_spec = op_specs[op_idx]
             task = gsb.IR_TASKS[idx]
             if op_spec["expert"] == task["exp"] and op_spec["op"] == task["op"]:
                 op_ok += 1
-            arg = extract_slot_for_op(op_spec, task_queries[idx], q_raw[idx], enum_proto_bank, excluded_enums)
-            preds_c2.append((op_spec["expert"], op_spec["op"], arg))
+            arg_c2 = extract_slot_for_op(
+                op_spec, task_queries[idx], q_raw[idx], enum_proto_bank, excluded_enums, structured_enum=False
+            )
+            arg_c3 = extract_slot_for_op(
+                op_spec, task_queries[idx], q_raw[idx], enum_proto_bank, excluded_enums, structured_enum=True
+            )
+            preds_c2.append((op_spec["expert"], op_spec["op"], arg_c2))
+            preds_c3.append((op_spec["expert"], op_spec["op"], arg_c3))
         res_c2 = evaluate_selection(preds_c2, gsb.IR_TASKS, exec_cache, args.meta_bin)
+        res_c3 = evaluate_selection(preds_c3, gsb.IR_TASKS, exec_cache, args.meta_bin)
         op_acc = op_ok / float(len(gsb.IR_TASKS))
 
         b_row = baseline_map.get(label, {})
@@ -381,14 +413,17 @@ def main():
                 "c2_stage1_op_acc": op_acc,
                 "c2_typed_spec_cert_acc": res_c2["live_cert_acc"],
                 "c2_typed_spec_exact_acc": res_c2["exact_acc"],
+                "c3_structured_spec_cert_acc": res_c3["live_cert_acc"],
+                "c3_structured_spec_exact_acc": res_c3["exact_acc"],
                 "c1_misses": res_c1_ctr["misses"] if label in ("BF16", "INT4") else [],
                 "c2_misses": res_c2["misses"] if label in ("BF16", "INT4") else [],
+                "c3_misses": res_c3["misses"] if label in ("BF16", "INT4") else [],
             }
         )
         print(
             f"{label:<6} | {100*free_cert:6.1f}% | {100*logp_cert:6.1f}% | {100*res_c0['live_cert_acc']:8.1f}% | "
-            f"{100*res_c1_raw['live_cert_acc']:9.1f}% | {100*res_c1_ctr['live_cert_acc']:9.1f}% | "
-            f"{100*op_acc:7.1f}% | {100*res_c2['live_cert_acc']:11.1f}%",
+            f"{100*res_c1_ctr['live_cert_acc']:9.1f}% | {100*op_acc:7.1f}% | "
+            f"{100*res_c2['live_cert_acc']:12.1f}% | {100*res_c3['live_cert_acc']:12.1f}%",
             flush=True,
         )
 
