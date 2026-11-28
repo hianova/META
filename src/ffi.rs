@@ -9,6 +9,7 @@ pub const META_MAX_EXPERTS: usize = 15;
 pub const META_MAX_CHAIN: usize = 4;
 pub const META_MAX_TOKS: usize = 32;
 pub const META_H1_PENALTY_Q16: u32 = 196_608;
+pub const META_WIRE_MAX_BYTES: usize = 8192;
 
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,6 +111,14 @@ pub struct MetaFirewallVerdictRaw {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct MetaHalfspaceRaw {
+    pub ax_q16: i64,
+    pub ay_q16: i64,
+    pub b_q16: i64,
+}
+
+#[repr(C)]
 pub struct MetaEngineRaw {
     pub expert_fibers: [u64; META_MAX_EXPERTS],
     pub morphism_adj: [u32; META_MAX_EXPERTS],
@@ -160,6 +169,32 @@ extern "C" {
         expected_numeric_tag: u32,
         out: *mut MetaFirewallVerdictRaw,
     );
+    fn meta_lex_bridge_eval(
+        eng: *mut MetaEngineRaw,
+        expert_b4: u32,
+        lex_b4: u32,
+        lex_h1_obs: u32,
+        out_h1_flag: *mut u32,
+    ) -> u32;
+    fn meta_cbf_action_gate(
+        eng: *mut MetaEngineRaw,
+        hs: *const MetaHalfspaceRaw,
+        m: u32,
+        ux_q16: i64,
+        uy_q16: i64,
+        violated_out: *mut u32,
+    ) -> u32;
+    fn meta_arena_snapshot_pack(
+        eng: *const MetaEngineRaw,
+        out: *mut u8,
+        out_cap: usize,
+        out_len: *mut usize,
+    ) -> bool;
+    fn meta_arena_snapshot_unpack(
+        input: *const u8,
+        in_len: usize,
+        eng_out: *mut MetaEngineRaw,
+    ) -> bool;
     fn meta_engine_schema_hash() -> u64;
     fn meta_engine_abi_sizeof() -> usize;
     fn meta_ring0_selftest() -> i32;
@@ -298,6 +333,67 @@ impl MetaEngine {
             );
         }
         out
+    }
+
+    pub fn lex_bridge_eval(&mut self, expert_b4: B4State, lex_b4: B4State, lex_h1_obs: u32) -> (B4State, bool) {
+        let mut h1_flag = 0u32;
+        // SAFETY: valid mutable pointers to `MetaEngineRaw` and stack `u32`.
+        let st = unsafe {
+            meta_lex_bridge_eval(
+                self.raw.as_mut(),
+                expert_b4 as u32,
+                lex_b4 as u32,
+                lex_h1_obs,
+                &mut h1_flag,
+            )
+        };
+        (B4State::from_u32(st), h1_flag != 0)
+    }
+
+    pub fn cbf_action_gate(
+        &mut self,
+        hs: &[MetaHalfspaceRaw],
+        ux_q16: i64,
+        uy_q16: i64,
+    ) -> (B4State, u32) {
+        let mut viol = 0u32;
+        let m = u32::try_from(hs.len()).unwrap_or(u32::MAX);
+        // SAFETY: slice pointer bounded by `m`.
+        let st = unsafe {
+            meta_cbf_action_gate(
+                self.raw.as_mut(),
+                hs.as_ptr(),
+                m,
+                ux_q16,
+                uy_q16,
+                &mut viol,
+            )
+        };
+        (B4State::from_u32(st), viol)
+    }
+
+    pub fn snapshot_pack_flwa(&self) -> Result<Vec<u8>, String> {
+        let mut buf = vec![0u8; META_WIRE_MAX_BYTES];
+        let mut out_len = 0usize;
+        // SAFETY: initialized `MetaEngineRaw`, valid output buffer and length out-ptr.
+        let ok = unsafe {
+            meta_arena_snapshot_pack(self.raw.as_ref(), buf.as_mut_ptr(), buf.len(), &mut out_len)
+        };
+        if !ok || out_len > buf.len() {
+            return Err("FLWA snapshot pack failed".to_string());
+        }
+        buf.truncate(out_len);
+        Ok(buf)
+    }
+
+    pub fn snapshot_unpack_flwa(bytes: &[u8]) -> Result<Self, String> {
+        let mut eng = Self::new();
+        // SAFETY: valid byte slice and mutable initialized `MetaEngineRaw`.
+        let ok = unsafe { meta_arena_snapshot_unpack(bytes.as_ptr(), bytes.len(), eng.raw.as_mut()) };
+        if !ok {
+            return Err("FLWA snapshot unpack failed (magic/schema/checksum mismatch)".to_string());
+        }
+        Ok(eng)
     }
 
     pub fn stats(&self) -> (u32, u32, u32, u32, u32) {

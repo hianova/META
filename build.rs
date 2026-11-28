@@ -27,6 +27,7 @@ fn extract_schema_hash(header_path: &Path) -> u64 {
 fn main() {
     let watches = [
         "csrc/meta_ring0.c",
+        "csrc/meta_wire.c",
         "include/meta_ring0.h",
         "include/meta_flow_arena.h",
         "include/meta_flow_gate.h",
@@ -60,27 +61,32 @@ fn main() {
 
     let cc = env::var("CC").unwrap_or_else(|_| "clang".to_string());
     let ar = env::var("AR").unwrap_or_else(|_| "ar".to_string());
-    let obj = out_dir.join("meta_ring0.o");
-
-    let status = Command::new(&cc)
-        .args([
-            "-std=c17",
-            "-O3",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            "-Wpedantic",
-            "-Wconversion",
-            "-fPIC",
-            "-Iinclude",
-        ])
-        .arg(format!("-I{}", flow_core.display()))
-        .arg(format!("-I{}", flow_sdk.display()))
-        .args(["-c", "csrc/meta_ring0.c", "-o"])
-        .arg(&obj)
-        .status()
-        .unwrap_or_else(|e| panic!("failed to spawn C compiler '{cc}': {e}"));
-    assert!(status.success(), "meta_ring0.c compilation failed: {status}");
+    let ring0_obj = out_dir.join("meta_ring0.o");
+    let wire_obj = out_dir.join("meta_wire.o");
+    for (src, obj) in [
+        ("csrc/meta_ring0.c", &ring0_obj),
+        ("csrc/meta_wire.c", &wire_obj),
+    ] {
+        let status = Command::new(&cc)
+            .args([
+                "-std=c17",
+                "-O3",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                "-Wpedantic",
+                "-Wconversion",
+                "-fPIC",
+                "-Iinclude",
+            ])
+            .arg(format!("-I{}", flow_core.display()))
+            .arg(format!("-I{}", flow_sdk.display()))
+            .args(["-c", src, "-o"])
+            .arg(obj)
+            .status()
+            .unwrap_or_else(|e| panic!("failed to spawn C compiler '{cc}': {e}"));
+        assert!(status.success(), "{src} compilation failed: {status}");
+    }
 
     let archive = out_dir.join("libmeta_core.a");
     if archive.exists() {
@@ -89,7 +95,8 @@ fn main() {
     let ar_status = Command::new(&ar)
         .arg("rcs")
         .arg(&archive)
-        .arg(&obj)
+        .arg(&ring0_obj)
+        .arg(&wire_obj)
         .status()
         .unwrap_or_else(|e| panic!("failed to spawn archiver '{ar}': {e}"));
     assert!(ar_status.success(), "ar failed: {ar_status}");

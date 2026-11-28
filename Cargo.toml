@@ -1,6 +1,6 @@
 [package]
 name = "meta"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 description = "15-Domain Typed Neuro-Symbolic MoE Router, FLOW Ring-0 Static-Proof Gate & LEX Constrained Token-Chain Engine"
 license = "MIT"

@@ -7,7 +7,8 @@
     "adv_conflicts": 10
   },
   "ood_floor_cos": 0.9717704057693481,
-  "elapsed_sec": 276.15516233444214,
+  "ood16_margin_floor": -0.002954155206680298,
+  "elapsed_sec": 278.40989327430725,
   "gap1_nl_to_ir": [
     {
       "regime": "BF16",
@@ -58,7 +59,11 @@
       "indom_certified_rate": 0.88,
       "ood_safe_fallback_rate": 0.28,
       "ood_false_cert_rate": 0.72,
-      "conflict_reject_rate": 0.9
+      "conflict_reject_rate": 0.9,
+      "ood16_auroc": 1.0,
+      "ood16_indom_certified_rate": 1.0,
+      "ood16_safe_fallback_rate": 0.96,
+      "ood16_false_cert_rate": 0.04
     },
     {
       "regime": "INT8",
@@ -67,7 +72,11 @@
       "indom_certified_rate": 0.84,
       "ood_safe_fallback_rate": 0.28,
       "ood_false_cert_rate": 0.72,
-      "conflict_reject_rate": 0.9
+      "conflict_reject_rate": 0.9,
+      "ood16_auroc": 1.0,
+      "ood16_indom_certified_rate": 1.0,
+      "ood16_safe_fallback_rate": 0.96,
+      "ood16_false_cert_rate": 0.04
     },
     {
       "regime": "INT4",
@@ -76,7 +85,11 @@
       "indom_certified_rate": 0.52,
       "ood_safe_fallback_rate": 0.72,
       "ood_false_cert_rate": 0.28,
-      "conflict_reject_rate": 0.2
+      "conflict_reject_rate": 0.2,
+      "ood16_auroc": 0.992,
+      "ood16_indom_certified_rate": 1.0,
+      "ood16_safe_fallback_rate": 0.88,
+      "ood16_false_cert_rate": 0.12
     },
     {
       "regime": "INT3",
@@ -85,7 +98,11 @@
       "indom_certified_rate": 0.0,
       "ood_safe_fallback_rate": 1.0,
       "ood_false_cert_rate": 0.0,
-      "conflict_reject_rate": 0.0
+      "conflict_reject_rate": 0.0,
+      "ood16_auroc": 0.8944,
+      "ood16_indom_certified_rate": 1.0,
+      "ood16_safe_fallback_rate": 0.48,
+      "ood16_false_cert_rate": 0.52
     }
   ]
 }

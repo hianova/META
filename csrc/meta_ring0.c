@@ -330,6 +330,74 @@ void meta_lex_token_firewall(meta_engine_t *eng,
     out->final_b4 = best_b4;
 }
 
+static int64_t mr_mul_q16(int64_t a, int64_t b) {
+    bool neg = ((a < 0) != (b < 0));
+    uint64_t ua = (a < 0) ? (UINT64_C(0) - (uint64_t)a) : (uint64_t)a;
+    uint64_t ub = (b < 0) ? (UINT64_C(0) - (uint64_t)b) : (uint64_t)b;
+    __uint128_t prod = (((__uint128_t)ua) * ((__uint128_t)ub)) >> 16U;
+    uint64_t mag = (prod > (__uint128_t)UINT64_C(0x7FFFFFFFFFFFFFFE))
+                       ? UINT64_C(0x7FFFFFFFFFFFFFFE)
+                       : (uint64_t)prod;
+    if (!neg) {
+        return (int64_t)mag;
+    }
+    return -(int64_t)mag;
+}
+
+static int64_t mr_sat_add_i64(int64_t a, int64_t b) {
+    __int128 sum = (__int128)a + (__int128)b;
+    if (sum > (__int128)INT64_MAX) return INT64_MAX;
+    if (sum < (__int128)INT64_MIN) return INT64_MIN;
+    return (int64_t)sum;
+}
+
+uint32_t meta_lex_bridge_eval(meta_engine_t *eng,
+                              uint32_t expert_b4,
+                              uint32_t lex_b4,
+                              uint32_t lex_h1_obs,
+                              uint32_t *out_h1_flag) {
+    uint32_t g12 = (lex_h1_obs != 0u) ? 2u : 1u;
+    uint64_t packed = mr_eval_gate_fir(expert_b4, lex_b4, 1u, g12, 2u);
+    uint32_t kj = (uint32_t)((packed >> 2u) & UINT64_C(3));
+    uint32_t hol_flag = (uint32_t)((packed >> 4u) & UINT64_C(1));
+    if (out_h1_flag) {
+        *out_h1_flag = hol_flag;
+    }
+    if (eng && (hol_flag != 0u || kj == (uint32_t)META_B4_TOP || kj == (uint32_t)META_B4_FALSE)) {
+        eng->firewall_rejects = mr_clamp_add_u32(eng->firewall_rejects, 1u);
+        if (hol_flag != 0u) {
+            eng->sheaf_h1_total = mr_clamp_add_u32(eng->sheaf_h1_total, 1u);
+        }
+    }
+    return kj;
+}
+
+uint32_t meta_cbf_action_gate(meta_engine_t *eng,
+                              const meta_halfspace_t *hs,
+                              uint32_t m,
+                              int64_t ux_q16,
+                              int64_t uy_q16,
+                              uint32_t *violated_out) {
+    if (violated_out) *violated_out = 0u;
+    if (!hs || m == 0u) return (uint32_t)META_B4_BOT;
+    uint32_t n = (m > 16u) ? 16u : m;
+    uint32_t viol = 0u;
+    for (uint32_t k = 0u; k < n; ++k) {
+        int64_t tx = mr_mul_q16(hs[k].ax_q16, ux_q16);
+        int64_t ty = mr_mul_q16(hs[k].ay_q16, uy_q16);
+        int64_t dot = mr_sat_add_i64(tx, ty);
+        if (dot < hs[k].b_q16) {
+            viol++;
+        }
+    }
+    if (violated_out) *violated_out = viol;
+    if (viol > 0u) {
+        if (eng) eng->firewall_rejects = mr_clamp_add_u32(eng->firewall_rejects, 1u);
+        return (uint32_t)META_B4_FALSE;
+    }
+    return (uint32_t)META_B4_TRUE;
+}
+
 uint64_t meta_engine_schema_hash(void) {
     return META_FLOW_ARENA_SCHEMA_HASH;
 }
@@ -399,6 +467,26 @@ int meta_ring0_selftest(void) {
     meta_firewall_verdict_t fw;
     meta_lex_token_firewall(&eng, &g_ok, cands, 2u, UINT32_C(42), &fw);
     if (fw.chosen_idx != 1u || fw.rejected_count == 0u || fw.h1_caught == 0u) return 7;
+
+    /* 6. LEX x META bridge (valid glue + LEX aspect/H^1 check) */
+    uint32_t h1_f = 0u;
+    uint32_t lb_ok = meta_lex_bridge_eval(&eng, (uint32_t)META_B4_TRUE, (uint32_t)META_B4_TRUE, 0u, &h1_f);
+    if (lb_ok != (uint32_t)META_B4_TRUE || h1_f != 0u) return 8;
+    uint32_t lb_bad = meta_lex_bridge_eval(&eng, (uint32_t)META_B4_TRUE, (uint32_t)META_B4_FALSE, 1u, &h1_f);
+    if (lb_bad != (uint32_t)META_B4_TOP || h1_f == 0u) return 9;
+
+    /* 7. ROBO x META Q16 halfspace CBF action gate */
+    meta_halfspace_t hs[2] = {
+        { INT64_C(65536), INT64_C(0), INT64_C(0) },      /* ux >= 0 */
+        { INT64_C(-65536), INT64_C(-65536), INT64_C(-131072) } /* ux + uy <= 2 */
+    };
+    uint32_t viol = 0u;
+    if (meta_cbf_action_gate(&eng, hs, 2u, INT64_C(65536), INT64_C(32768), &viol) != (uint32_t)META_B4_TRUE || viol != 0u) {
+        return 10;
+    }
+    if (meta_cbf_action_gate(&eng, hs, 2u, INT64_C(-65536), INT64_C(0), &viol) != (uint32_t)META_B4_FALSE || viol == 0u) {
+        return 11;
+    }
 
     return 0;
 }

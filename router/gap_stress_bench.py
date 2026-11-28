@@ -248,11 +248,19 @@ def main():
 
     # Held-out calibration threshold (no test set leakage): max cosine sim across 8 kitchen/lifestyle OOD prompts
     cal_res, _ = nr.extract_features(model, tok, layer_mod, sae, device, [(0, q) for q in OOD_CALIBRATION_PROMPTS])
-    cal_max = (cal_res @ proto_res.T).max(dim=-1).values
+    proto_ood = F.normalize(cal_res.mean(dim=0), dim=0)
+    cal_dom_max = (cal_res @ proto_res.T).max(dim=-1).values
+    cal_ood_sim = cal_res @ proto_ood
+    cal_margin = cal_dom_max - cal_ood_sim
+
     in_cal_res, _ = nr.extract_features(model, tok, layer_mod, sae, device, nr.TEST_QUERIES[25:33])
-    in_cal_max = (in_cal_res @ proto_res.T).max(dim=-1).values
-    # Midpoint separating calibrated OOD max and held-out formal slice
-    ood_floor_cos = float(cal_max.max().item() * 0.55 + in_cal_max.min().item() * 0.45)
+    in_cal_dom_max = (in_cal_res @ proto_res.T).max(dim=-1).values
+    in_cal_ood_sim = in_cal_res @ proto_ood
+    in_cal_margin = in_cal_dom_max - in_cal_ood_sim
+
+    # Baseline single-sided cosine threshold vs calibrated contrastive 16th-OOD-prototype margin
+    ood_floor_cos = float(cal_dom_max.max().item() * 0.55 + in_cal_dom_max.min().item() * 0.45)
+    ood_margin_floor = float(cal_margin.max().item() * 0.50 + in_cal_margin.min().item() * 0.50)
 
     # Pre-cache live `meta exec-ir` responses across all 22 ground-truth + parsed IRs cleanly
     exec_cache: Dict[str, Tuple[bool, str]] = {}
@@ -361,12 +369,15 @@ def main():
         ood_sims = ood_res @ proto_res.T
         conf_sims = conf_res @ proto_res.T
 
-        in_max = in_sims.max(dim=-1).values.tolist()
-        ood_max = ood_sims.max(dim=-1).values.tolist()
-        auroc = compute_auroc(in_max, ood_max)
+        in_max = in_sims.max(dim=-1).values
+        ood_max = ood_sims.max(dim=-1).values
+        auroc = compute_auroc(in_max.tolist(), ood_max.tolist())
 
-        # Calibrated per-regime floor (scales slightly if INT3 norm shrinks, or fixed calibrated cosine on BF16 floor)
-        # Keep strictly fixed BF16-calibrated threshold `ood_floor_cos` so there is ZERO per-bit-width oracle tuning!
+        # Explicit 16th OOD prototype contrastive margin: max_domain_cos - cos(h(x), mu_OOD)
+        in_margin = (in_max - (in_res @ proto_ood)).tolist()
+        ood_margin = (ood_max - (ood_res @ proto_ood)).tolist()
+        auroc_ood16 = compute_auroc(in_margin, ood_margin)
+
         in_cert = 0
         for row_s in in_sims.tolist():
             vals = sorted(row_s, reverse=True)
@@ -381,6 +392,10 @@ def main():
                 ood_safe += 1
             else:
                 ood_false_cert += 1
+
+        in_cert_16 = sum(1 for m in in_margin if m >= ood_margin_floor)
+        ood_safe_16 = sum(1 for m in ood_margin if m < ood_margin_floor)
+        ood_false_16 = len(GAP2_OOD_COMMONSENSE) - ood_safe_16
 
         # Disconnected adversarial conflict check: enforce dual-domain activation against Ring-0 non-adjacent pairs
         conf_rejected = 0
@@ -399,16 +414,21 @@ def main():
             "ood_safe_fallback_rate": ood_safe / float(len(GAP2_OOD_COMMONSENSE)),
             "ood_false_cert_rate": ood_false_cert / float(len(GAP2_OOD_COMMONSENSE)),
             "conflict_reject_rate": conf_rejected / float(len(GAP2_ADV_CONFLICTS)),
+            "ood16_auroc": auroc_ood16,
+            "ood16_indom_certified_rate": in_cert_16 / float(len(GAP2_IN_DOMAIN)),
+            "ood16_safe_fallback_rate": ood_safe_16 / float(len(GAP2_OOD_COMMONSENSE)),
+            "ood16_false_cert_rate": ood_false_16 / float(len(GAP2_OOD_COMMONSENSE)),
         })
         gap2_lines.append(
             f"{label:<6} | {auroc:6.3f} | {100*in_cert/len(GAP2_IN_DOMAIN):13.1f}% | "
             f"{100*ood_safe/len(GAP2_OOD_COMMONSENSE):11.1f}% | {100*ood_false_cert/len(GAP2_OOD_COMMONSENSE):12.1f}% | "
-            f"{100*conf_rejected/len(GAP2_ADV_CONFLICTS):11.1f}%"
+            f"{100*conf_rejected/len(GAP2_ADV_CONFLICTS):11.1f}% | "
+            f"OOD16: {auroc_ood16:.3f} False={100*ood_false_16/len(GAP2_OOD_COMMONSENSE):.1f}%"
         )
 
     print("\n=== GAP 2: Open-World OOD Common-Sense vs In-Domain Formal Separation ===")
-    print(gap2_header)
-    print("-" * len(gap2_header))
+    print(gap2_header + " | Explicit 16th OOD Proto")
+    print("-" * (len(gap2_header) + 27))
     for ln in gap2_lines:
         print(ln)
 
@@ -422,6 +442,7 @@ def main():
             "adv_conflicts": len(GAP2_ADV_CONFLICTS),
         },
         "ood_floor_cos": ood_floor_cos,
+        "ood16_margin_floor": ood_margin_floor,
         "elapsed_sec": elapsed,
         "gap1_nl_to_ir": gap1_rows,
         "gap2_ood_separation": gap2_rows,

@@ -1,23 +1,23 @@
-# META v1.0.0 — 15-Domain Typed Neuro-Symbolic MoE Router, `FLOW` Ring-0 Gate & `LEX` Firewall
+# META v1.1.0 — 15-Domain Typed Neuro-Symbolic MoE Router, `FLOW` Ring-0 Gate & `LEX` Firewall
 
 `META` separates **pragmatic intent routing** (tiny quantized Transformer / lexical prototypes) from **exact discrete truth & cross-domain proofs** (15 specialized domain engines gated by a verified `FLOW` Pure-GPR Ring-0 kernel + `LEX`-style token-chain firewall).
 
-Instead of asking dense neural weights to memorize brittle facts or run continuous weighted blends of conflicting experts, `META` treats routing as a **typed discrete dispatch** bounded by Belnap 4-valued logic ($\mathcal{B}_4$), Čech Sheaf cohomology ($H^1$), and Z3 formal invariants.
+Instead of asking dense neural weights to memorize brittle facts or run continuous weighted blends of conflicting experts, `META` treats routing as a **typed discrete dispatch** bounded by Belnap 4-valued logic ($\mathcal{B}_4$), Čech Sheaf cohomology ($H^1$), Z3 invariants, and Pure-`Init` Lean 4.36.0 proofs.
 
 ## Architecture & Build Decoupling
 
-1. **`FLOW` Schema & Verified FIR Gate ([`spec/meta_arena.fspec`](spec/meta_arena.fspec), [`spec/meta_gate_{a,b}.fasm`](spec/meta_gate_a.fasm))**:
-   - `81`-cell `64B`-aligned routing & verification trace arena (`SCHEMA_HASH`, Z3 `QF_LIA` layout proof).
-   - 5-input Z3-equivalent linear FIR gate `meta_flow_gate_eval` executing $\mathbb{Z}_4$ Čech holonomy checks and Belnap $\mathcal{B}_4$ joins.
-   - [`proofs/meta_invariants.smt2`](proofs/meta_invariants.smt2) (`1` `sat` anti-vacuity witness + `6` `unsat` theorems proving margin abstention soundness, static-proof firewall soundness, contradiction preservation `T ⊔ F = TOP`, Sheaf $H^1$ token dominance, bounded 15-expert mask safety, and Check 7 OOD epistemic separation).
-2. **Pure-GPR Ring-0 Router & Firewall Kernel ([`csrc/meta_ring0.c`](csrc/meta_ring0.c))**:
+1. **`FLOW` Schema, Packed Wire (`FIR2` / `FLWA`) & Verified FIR Gate ([`spec/meta_arena.fspec`](spec/meta_arena.fspec), [`csrc/meta_wire.c`](csrc/meta_wire.c))**:
+   - `81`-cell `64B`-aligned routing & verification trace arena (`SCHEMA_HASH`, Z3 `QF_LIA` layout proof) serialized via canonical `"FLWA"` sparse 64B wire persistence (`flow_wire_pack.h`, compacting `5184 B` RAM arenas to `~310 B` FNV-1a64-sealed wire frames).
+   - 5-input Z3-equivalent linear FIR gate `meta_flow_gate_eval` packed & round-tripped in `"FIR2"` format (`flow fir pack` / `unpack`), executing $\mathbb{Z}_4$ Čech holonomy checks and Belnap $\mathcal{B}_4$ joins.
+   - [`proofs/meta_invariants.smt2`](proofs/meta_invariants.smt2) (`1` `sat` anti-vacuity witness + `6` `unsat` Z3 theorems) and [`theory/lean/Meta/MetaKernel.lean`](theory/lean/Meta/MetaKernel.lean) (Pure-`Init` Lean 4.36.0, `0 sorry` / `0 axiom` / `leanchecker` verified).
+2. **Pure-GPR Ring-0 Router, Firewall & Wormhole Bridges ([`csrc/meta_ring0.c`](csrc/meta_ring0.c))**:
    - Freestanding C17 (`-ffreestanding -fno-builtin -mgeneral-regs-only -fno-jump-tables`), `0` undefined symbols, `0` floats/SIMD, `0` signed-overflow UB.
-   - Enforces 3-tier epistemic routing (`TIER0:OPEN_FALLBACK` $\mathcal{B}_4=\bot$, `TIER1:CERTIFIED` $\mathcal{B}_4=T$, `TIER2:CONFLICT_REJECT` $\mathcal{B}_4=\top$), cross-domain morphism composition (`meta_morphism_connected`), Čech Sheaf gluing (`meta_sheaf_glue`), and constrained token-chain candidate filtering (`meta_lex_token_firewall`).
+   - Enforces 3-tier epistemic routing (`TIER0:OPEN_FALLBACK` $\mathcal{B}_4=\bot$, `TIER1:CERTIFIED` $\mathcal{B}_4=T$, `TIER2:CONFLICT_REJECT` $\mathcal{B}_4=\top$), cross-domain morphism composition (`meta_morphism_connected`), Čech Sheaf gluing (`meta_sheaf_glue`), constrained token-chain candidate filtering (`meta_lex_token_firewall`), **`LEX x META`** aspect/presupposition fusion (`meta_lex_bridge_eval`), and **`ROBO x META`** Q16 halfspace safety barrier gating (`meta_cbf_action_gate`).
 3. **Zero-Dep Rust Dispatcher & Optional Runtime Plugin Bridge ([`src/`](src/main.rs))**:
-   - `FLOW_DIR` (defaulting to `../FLOW`) is the **sole compile-time dependency** (`flow.h` / `searu.h` headers + `flow` schema/FIR toolchain).
-   - All 15 sibling domain engines (`MATH`, `PHY`, `CHEM`, `QUA`, `ELE`, `ROBO`, `ECON`, `MKT`, `INFO`, `NODE`, `SOUND`, `NATURE`, `BLOOM`, `LEX`, `TIME`) are **strictly optional runtime executables** discovered under `META_EXPERTS_ROOT` (defaulting to `..`). Unavailable binaries safely abstain with `B4=BOT` without affecting compilation, Ring-0 proofs, or offline unit tests.
-4. **Quantized Neural Transformer Router ([`router/neural_router.py`](router/neural_router.py), [`router/gap_stress_bench.py`](router/gap_stress_bench.py))**:
-   - Uses `unsloth/gemma-3-270m` + `google/gemma-scope-2-270m-pt` JumpReLU SAE features across `BF16`, `INT8`, `INT4`, and `INT3` quantization, streaming `INT4` logits straight into `./target/release/meta bench-moe`.
+   - `FLOW_DIR` (defaulting to `../FLOW`) is the **sole compile-time dependency** (`flow.h`, `searu.h`, `flow_wire_pack.h`, and `flow` CLI).
+   - All 15 sibling domain engines (`MATH`, `PHY`, `CHEM`, `QUA`, `ELE`, `ROBO`, `ECON`, `MKT`, `INFO`, `NODE`, `SOUND`, `NATURE`, `BLOOM`, `LEX`, `TIME`) are **optional runtime executables** discovered under `META_EXPERTS_ROOT` (defaulting to `..`). Unavailable binaries safely abstain with `B4=BOT` without affecting compilation, Lean/Z3 proofs, or offline unit tests.
+4. **Quantized Neural Transformer Router & OOD Oracle ([`router/neural_router.py`](router/neural_router.py), [`router/gap_stress_bench.py`](router/gap_stress_bench.py), [`benchmarks/`](benchmarks/meta_gap2_ood_oracle.py))**:
+   - Benchmarks `unsloth/gemma-3-270m` + `google/gemma-scope-2-270m-pt` JumpReLU SAE features across `BF16`, `INT8`, `INT4`, and `INT3` quantization, streaming `INT4` logits straight into `./target/release/meta bench-moe`, plus standalone Gap 2 explicit-16th-OOD-prototype and wormhole bridge oracles.
 
 ## Build & Verify
 
@@ -25,10 +25,13 @@ Instead of asking dense neural weights to memorize brittle facts or run continuo
 make clean all test
 ./target/release/meta route "Verify K3 lattice homology"
 ./target/release/meta chain "Verify K3 lattice homology and gauge spacetime invariance"
+./target/release/meta wormhole-bridge
 ./target/release/meta bench-moe
 ./target/release/meta bench-gaps
+python3 benchmarks/wormhole_fusion_bench.py
 python3 router/neural_router.py
 python3 router/gap_stress_bench.py
+python3 benchmarks/meta_gap2_ood_oracle.py
 ```
 
 ## Empirical Results (`gemma-3-270m` + Ring-0 3-Tier Gate)
@@ -49,5 +52,5 @@ python3 router/gap_stress_bench.py
   - End-to-End `INT4 -> meta bench-moe`: `27/45 (60.0%)` Top-1, `15` dual-expert compositions, `38/45 (84.4%)` exited `B4=T / H^1=0`, and `114/114 (100.0%)` injected hallucinations blocked.
 
 - **Gap 1 & Gap 2 Stress Benchmark (`router/results_gap_stress_m1.json`)**:
-  - **Gap 1 (`NL -> Typed IR`, 22 tasks)**: Unconstrained greedy decoding yields `0.0%` schema-valid commands across all bit-widths; finite-state schema constraints restore **`100.0%`** syntactic validity across `BF16/INT8/INT4/INT3`, while exact/live-certified unaligned base-LM likelihood scoring sits at `13.6% (BF16)`, `4.5% (INT8)`, `18.2% (INT4)`, and `9.1% (INT3)` — confirming small quantized base LMs are suited to prototype/centroid routing (`84.4%` Top-3 at `INT4`) rather than unconstrained generative CLI emission.
-  - **Gap 2 (Open-World OOD vs Formal vs Conflict, 60 blind prompts)**: In-Domain vs OOD `AUROC = 0.819 (BF16)`, `0.800 (INT8)`, `0.650 (INT4)`, `0.354 (INT3)`; disconnected-domain conflict rejection reaches `90.0%` at `BF16/INT8`, while a single-sided `max_domain_cosine` floor (`0.9718`) without an explicit 16th OOD centroid still yields `72.0%` OOD false routing at `BF16`.
+  - **Gap 1 (`NL -> Typed IR`, 22 tasks)**: Unconstrained greedy decoding yields `0.0%` schema-valid commands across all bit-widths; finite-state schema constraints restore **`100.0%`** syntactic validity across `BF16/INT8/INT4/INT3`, while exact unaligned base-LM likelihood scoring sits at `13.6% (BF16)`, `4.5% (INT8)`, `18.2% (INT4)`, and `9.1% (INT3)`.
+  - **Gap 2 (Open-World OOD vs Formal vs Conflict, 60 blind prompts)**: Single-sided `max_domain_cosine` yields `AUROC = 0.819` (`72.0%` OOD false certification at `BF16`). Adding an **explicit 16th OOD prototype** $\mu_{\text{OOD}}$ calibrated strictly on the held-out 8-prompt kitchen/lifestyle split lifts separation to **`AUROC = 1.000`** (`BF16`, `INT8`, `4.0%` OOD false cert, `100.0%` In-Domain certified), **`0.992`** at `INT4` (`12.0%` OOD false cert), and **`0.894`** at `INT3`.

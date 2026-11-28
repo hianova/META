@@ -3,7 +3,7 @@ mod lex_chain;
 mod registry;
 mod router;
 
-use ffi::{B4State, MetaEngine, MetaTier, META_MAX_EXPERTS};
+use ffi::{B4State, MetaEngine, MetaHalfspaceRaw, MetaTier, META_MAX_EXPERTS};
 use lex_chain::{run_verified_chain, run_verified_chain_tiered};
 use registry::{exec_typed_ir, probe_expert_live, EXPERTS};
 use router::{parse_scores_json, score_query_q16};
@@ -14,13 +14,16 @@ use std::time::Instant;
 
 fn print_usage() {
     eprintln!(
-        "META v1.0.0 — 15-Domain Typed Neuro-Symbolic MoE Router, FLOW Ring-0 Gate & LEX Firewall\n\n\
+        "META v1.1.0 — 15-Domain Typed Neuro-Symbolic MoE Router, FLOW Ring-0 Gate & LEX Firewall\n\n\
         USAGE:\n\
           meta selftest                               Run FLOW ABI + Pure-GPR Ring-0 + B4/Sheaf self-test\n\
           meta list                                   List all 15 expert domains and binary discovery status\n\
           meta route <query...> [--exec]              Score & route query through Ring-0 gate (optional live exec)\n\
           meta chain <query...>                       Run full Router -> Live Expert -> Sheaf H^1 -> LEX Firewall chain\n\
           meta exec-ir <EXPERT> <OP> [ARG1] [ARG2]    Execute parameterized Typed IR command on sibling expert\n\
+          meta trace-pack <out.flwa>                  Pack Ring-0 engine telemetry into compact FLWA binary wire\n\
+          meta trace-unpack <in.flwa>                 Verify & decode FLWA binary wire telemetry snapshot\n\
+          meta wormhole-bridge                        Run LEX x META + ROBO x META + MATH x NATURE bridge checks\n\
           meta bench-moe [--scores-json <path>]       Benchmark 15-domain routing + live certified dispatch + firewall\n\
           meta bench-gaps                             Benchmark 3-tier OOD separation, disconnected conflicts & Typed IR\n"
     );
@@ -426,6 +429,84 @@ fn main() {
             println!("  Tier 2 Conflict Reject TOP:  {conf_rej}/{conf_n} ({:.1}%)", (conf_rej as f64) * 100.0 / (conf_n as f64));
             println!("  Live Parameterized Typed-IR: {ir_ok}/{ir_n} ({:.1}%) verified exact outputs", (ir_ok as f64) * 100.0 / (ir_n as f64));
         }
+        "trace-pack" => {
+            let Some(out_path) = args.get(1) else {
+                eprintln!("usage: meta trace-pack <out.flwa>");
+                process::exit(2);
+            };
+            let mut eng = MetaEngine::new();
+            let q = "Verify K3 lattice homology and gauge spacetime invariance";
+            let scores = score_query_q16(q);
+            let _ = run_verified_chain(&mut eng, q, &scores, false);
+            let wire = eng.snapshot_pack_flwa().unwrap_or_else(|e| {
+                eprintln!("trace-pack error: {e}");
+                process::exit(1);
+            });
+            fs::write(out_path, &wire).unwrap_or_else(|e| {
+                eprintln!("write error: {e}");
+                process::exit(1);
+            });
+            let (routed, cert, abst, fw, h1) = eng.stats();
+            println!(
+                "FLWA trace-pack: OK path={out_path} raw=5184 B -> wire={} B routed={routed} cert={cert} abst={abst} fw={fw} h1={h1}",
+                wire.len()
+            );
+        }
+        "trace-unpack" => {
+            let Some(in_path) = args.get(1) else {
+                eprintln!("usage: meta trace-unpack <in.flwa>");
+                process::exit(2);
+            };
+            let raw = fs::read(in_path).unwrap_or_else(|e| {
+                eprintln!("read error: {e}");
+                process::exit(1);
+            });
+            let eng = MetaEngine::snapshot_unpack_flwa(&raw).unwrap_or_else(|e| {
+                eprintln!("trace-unpack error: {e}");
+                process::exit(1);
+            });
+            let (routed, cert, abst, fw, h1) = eng.stats();
+            println!(
+                "FLWA trace-unpack: OK wire={} B schema=0x{:016X} routed={routed} cert={cert} abst={abst} fw={fw} h1={h1}",
+                raw.len(),
+                MetaEngine::schema_hash()
+            );
+        }
+        "wormhole-bridge" => {
+            let mut eng = MetaEngine::new();
+            let (lb_ok, h1_ok) = eng.lex_bridge_eval(B4State::True, B4State::True, 0);
+            let (lb_bad, h1_bad) = eng.lex_bridge_eval(B4State::True, B4State::False, 1);
+            let hs = [
+                MetaHalfspaceRaw { ax_q16: 65_536, ay_q16: 0, b_q16: 0 },
+                MetaHalfspaceRaw { ax_q16: -65_536, ay_q16: -65_536, b_q16: -131_072 },
+            ];
+            let (cbf_ok, v_ok) = eng.cbf_action_gate(&hs, 65_536, 32_768);
+            let (cbf_bad, v_bad) = eng.cbf_action_gate(&hs, -65_536, 0);
+            assert_eq!(lb_ok, B4State::True);
+            assert!(!h1_ok);
+            assert_eq!(lb_bad, B4State::Top);
+            assert!(h1_bad);
+            assert_eq!(cbf_ok, B4State::True);
+            assert_eq!(v_ok, 0);
+            assert_eq!(cbf_bad, B4State::False);
+            assert_eq!(v_bad, 1);
+            let math_nat = match (
+                exec_typed_ir("MATH", "classify-lattice", Some("k3"), None),
+                exec_typed_ir("NATURE", "check-cohomology", None, None),
+            ) {
+                (Ok(m), Ok(n)) if m.binary_found && n.binary_found => {
+                    format!("LIVE ({} x {})", m.b4.label(), n.b4.label())
+                }
+                _ => "OPTIONAL_SKIPPED".to_string(),
+            };
+            println!(
+                "Wormhole Bridge PASS: LEXxMETA=[{}/H1={}, {}/H1={}] ROBOxMETA=[ok={}/v{}, unsafe={}/v{}] MATHxNATURE={math_nat}",
+                lb_ok.label(), u8::from(h1_ok),
+                lb_bad.label(), u8::from(h1_bad),
+                cbf_ok.label(), v_ok,
+                cbf_bad.label(), v_bad
+            );
+        }
         other => {
             eprintln!("unknown subcommand: {other}");
             print_usage();
@@ -500,5 +581,27 @@ mod tests {
         let rep = run_verified_chain_tiered(&mut eng, "pasta", &ood, 24_576, false);
         assert_eq!(rep.tier, MetaTier::OpenFallback);
         assert_eq!(rep.route_b4, B4State::Bot);
+    }
+
+    #[test]
+    fn flwa_wire_roundtrip_and_wormhole_bridges() {
+        let mut eng = MetaEngine::new();
+        let q = "Verify K3 lattice homology and gauge spacetime invariance";
+        let s = score_query_q16(q);
+        let _ = run_verified_chain(&mut eng, q, &s, false);
+
+        let wire = eng.snapshot_pack_flwa().expect("flwa pack");
+        assert!(wire.len() < 1024, "expected compact FLWA wire, got {} B", wire.len());
+        let restored = MetaEngine::snapshot_unpack_flwa(&wire).expect("flwa unpack");
+        assert_eq!(eng.stats(), restored.stats());
+        assert_eq!(eng.expert_fiber(0), restored.expert_fiber(0));
+
+        let (lb, h1) = eng.lex_bridge_eval(B4State::True, B4State::False, 1);
+        assert_eq!(lb, B4State::Top);
+        assert!(h1);
+
+        let hs = [MetaHalfspaceRaw { ax_q16: 65_536, ay_q16: 0, b_q16: 0 }];
+        assert_eq!(eng.cbf_action_gate(&hs, 65_536, 0), (B4State::True, 0));
+        assert_eq!(eng.cbf_action_gate(&hs, -65_536, 0), (B4State::False, 1));
     }
 }
